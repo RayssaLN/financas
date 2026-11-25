@@ -1384,8 +1384,7 @@ function cartaoNaCat(o,catK){
   // compras marcadas "guardei" (valor cheio, no mês da compra) e contas depois do "Guardei"
   const mk=o.mes||UI.month, por={};
   const add=(nome,e)=>{ const k=semAcento(nome); (por[k]=por[k]||{nome,itens:[]}).itens.push(e); };
-  (S.cartao[mk]?.compras||[]).filter(x=>x.guardado&&!x.fora&&x.cat&&x.cat.split('|')[0]===catK&&!parcGuardadoDaCompra(x.id)).forEach(x=>add(x.cat.split('|')[1],{desc:x.desc,card:x.cartao,valor:+x.valor||0}));
-  if(catK==='gerais') (S.cinfo.parcelas||[]).filter(p=>p.tipo==='guardado').forEach(p=>{ const pm=parcMeses(p), n=p.valores.length; p.valores.forEach((v,i)=>{ if(i<(p.pagas||0)||pm[i]!==mk) return; const nm=p.desc+' '+(i+1)+'/'+n; add(nm,{desc:nm,card:p.cartao,valor:r2(+v||0),parc:true}); }); });
+  (S.cartao[mk]?.compras||[]).filter(x=>x.guardado&&!x.fora&&x.cat&&x.cat.split('|')[0]===catK).forEach(x=>add(x.cat.split('|')[1],{desc:x.desc,card:x.cartao,valor:+x.valor||0}));
   (S.cinfo.contas||[]).filter(x=>contaGuardada(x)&&guardadoNoMes(x,mk)&&catDaConta(x,o).split('|')[0]===catK&&!(S.cartao[mk]?.compras||[]).some(y=>!y.parcela&&y.cartao===x.cartao&&semAcento(y.desc)===semAcento(x.desc)))
     .forEach(x=>add(x.desc,{desc:x.desc,card:x.cartao,valor:+x.valor||0}));
   return por;
