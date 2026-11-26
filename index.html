@@ -2772,6 +2772,14 @@ const ACT = {
       const nmA=v.ativo.trim().toUpperCase(); const ref=v.usaconta?movConta(venda?'aporte':'resgate',val,v.data,(venda?'Venda de ':'Compra de ')+q+' '+nmA+' ('+p.nome+')'):null;
       const x=JSON.parse(JSON.stringify(S.potes[d.pote])); x.compras=x.compras||[]; x.compras.push({ativo:nmA,quant:q,unit:u,valor:val,data:v.data,obs:venda?'VENDA':'',...(ref?{conta:ref}:{})});
       x.movimentos=x.movimentos||[]; x.movimentos.push({id:uid('m'),data:v.data,tipo:venda?'resgate':'aporte',valor:val,obs:(venda?'Venda ':'Compra ')+q+' '+v.ativo.trim().toUpperCase()});
+      // se a posição foi informada à mão, a compra/venda também tem que mexer nela
+      if(x.posicao&&x.posicao.length){
+        const pos=x.posicao.map(y=>({...y})); const it=pos.find(y=>String(y.ativo).toUpperCase()===nmA);
+        if(!it){ if(!venda) pos.push({ativo:nmA,q:q,pm:u}); }
+        else if(venda){ it.q=Math.max(0,(+it.q||0)-q); }
+        else { const aq=+it.q||0, tq=aq+q; it.pm=tq?(aq*(+it.pm||0)+q*u)/tq:u; it.q=tq; }
+        x.posicao=pos.filter(y=>(+y.q||0)>0);
+      }
       save('potes',d.pote,x); setTimeout(()=>openPote(d.pote),30); toast((venda?'Venda':'Compra')+' registrada: '+fmt(val)+(ref?(venda?' · voltou para a conta':' · saiu da conta'):'')); }});
   },
   'novo-provento'(){ provForm(UI.provAba==='ex'?'ex':'br'); },
