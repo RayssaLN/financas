@@ -674,6 +674,16 @@ tfoot td{font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
   .cal-summary-main>b{font-size:1.25rem}
 }
 .cal-link{border:0;background:none;color:var(--accent);font:inherit;font-size:.7rem;font-weight:600;padding:0;margin-left:auto;cursor:pointer;white-space:nowrap}
+.pcal{margin-top:12px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--surface)}
+.pcal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:700}
+.pcal-h button{border:0;background:var(--surface-2);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:1.1rem;color:var(--ink)}
+.pcal-wd,.pcal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.pcal-wd span{font-size:.7rem;color:var(--ink-2)}
+.pcal-d{position:relative;border:1px solid transparent;background:none;border-radius:10px;padding:8px 0;font:inherit;font-size:.9rem;color:var(--ink);cursor:pointer}
+.pcal-d.sel{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.pcal-d.hoje{font-weight:700;text-decoration:underline}
+.pcal-d i{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.pcal-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 </style>
 
 <div class="app">
@@ -2160,9 +2170,10 @@ function vProjetos(){
   let h=head('Dia a dia','Projetos','Quanto você gastou em uma reforma, viagem ou outro objetivo. Só acompanha: não mexe na caixinha, no saldo nem no orçamento.', ro?'':`<button class="btn pri" data-act="novo-projeto">${svg('plus')}Novo projeto</button>`);
   if(!L.length) return h+`<div class="card empty"><h3>Nenhum projeto ainda</h3><p>Crie um projeto, como "Reforma". Depois, ao lançar um gasto, escolha o projeto nele.</p></div>`;
   h+=L.map(p=>{ const its=projGastos(p.id), tot=sum(its,x=>x.valor), meta=+p.meta||0, falta=r2(meta-tot), pct=meta?Math.min(100,tot/meta*100):0;
-    return `<div class="card section"><div class="card-h"><div><h2>${esc(p.nome)}</h2><p>${its.length} ${its.length===1?'gasto':'gastos'}${meta?' · meta '+fmt(meta):' · sem meta'}</p></div><span class="actions">${ro?'':`<button class="btn sm pri" data-act="proj-gasto" data-id="${p.id}">${svg('plus')}Gasto</button><button class="btn sm ghost" data-act="editar-projeto" data-id="${p.id}">Editar</button>`}</span></div>
+    return `<div class="card section"><div class="card-h"><div><h2>${esc(p.nome)}</h2><p>${its.length} ${its.length===1?'gasto':'gastos'}${meta?' · meta '+fmt(meta):' · sem meta'}</p></div><span class="actions">${ro?'':`<button class="btn sm ghost" data-act="proj-comp-novo" data-id="${p.id}">${svg('plus')}Compromisso</button><button class="btn sm pri" data-act="proj-gasto" data-id="${p.id}">${svg('plus')}Gasto</button><button class="btn sm ghost" data-act="editar-projeto" data-id="${p.id}">Editar</button>`}</span></div>
       <div class="grid g3" style="gap:10px"><div class="stat" style="background:var(--surface-2);box-shadow:none;border:0"><div class="lbl">Gasto até agora</div><div class="val" style="color:var(--accent);font-size:1.6rem">${fmt(tot)}</div></div>${meta?`<div class="stat"><div class="lbl">${falta>=0?'Falta da meta':'Passou da meta em'}</div><div class="val sm ${falta<0?'neg':''}">${fmt(Math.abs(falta))}</div></div>`:''}</div>
       ${meta?`<div class="alloc" style="height:10px;margin:12px 0"><i style="width:${pct}%;background:${tot>meta?'var(--bad)':'var(--accent)'}"></i></div>`:''}
+      ${projCompHtml(p, ro)}
       ${its.length?`<div class="rows" style="margin-top:8px">${its.map(x=>`<div class="row" style="padding:7px 0">${dBox(x.data)}<div class="grow"><div class="t">${esc(x.desc)}</div><div class="s">${esc(x.via)}</div></div><span class="v">${fmt(x.valor)}</span>${x.reg&&!ro?`<button class="iconbtn" aria-label="Apagar" data-proj-reg-del="${x.id}">${svg('trash')}</button>`:''}</div>`).join('')}</div>`:'<p class="muted">Nenhum gasto ainda. Ao lançar um gasto, escolha este projeto.</p>'}
     </div>`; }).join('');
   return h;
@@ -2176,6 +2187,41 @@ function projGastoForm(pid){
     onSubmit:v=>{ const val=r2(parseNum(v.valor)); if(!val) return 'Informe o valor'; const desc=(v.desc||'').trim(); if(!desc) return 'Descreva o gasto';
       S.config={...S.config,projGastos:[...(S.config.projGastos||[]),{id:uid('pg'),projeto:pid,data:v.data||todayISO(),desc,valor:val,via:'Registro'}]};
       save('config','geral',S.config); toast(fmt(val)+' registrado em '+pr.nome+' · não mexe no saldo'); }});
+}
+/* ===== compromissos futuros dentro de cada projeto (calendário + valor opcional) ===== */
+const compList=()=>S.config.projCompromissos||[];
+const compDe=pid=>compList().filter(c=>c.projeto===pid).sort((a,b)=>a.data.localeCompare(b.data));
+const p2=n=>String(n).padStart(2,'0');
+function projCompHtml(p, ro){
+  const st=(UI.projCal&&UI.projCal.pid===p.id)?UI.projCal:{pid:p.id, mk:thisMonth(), dia:null};
+  const mk=st.mk, [y,m]=mk.split('-').map(Number), n=new Date(y,m,0).getDate(), off=(new Date(y,m-1,1).getDay()+6)%7;
+  const comps=compDe(p.id), hoje=todayISO();
+  const comMarca=new Set(comps.map(c=>c.data));
+  let cells=''; for(let i=0;i<off;i++) cells+='<span></span>';
+  for(let d=1; d<=n; d++){ const iso=`${mk}-${p2(d)}`;
+    cells+=`<button type="button" class="pcal-d ${st.dia===d?'sel':''} ${hoje===iso?'hoje':''}" data-act="proj-cal-dia" data-id="${p.id}" data-dia="${d}">${d}${comMarca.has(iso)?'<i></i>':''}</button>`; }
+  const linha=c=>`<div class="pcal-item">${dBox(c.data)}<div class="grow" style="min-width:0"><div class="t">${esc(c.desc)}</div><div class="s">${c.valor?fmt(c.valor):'sem valor'}</div></div>${ro?'':`<button class="iconbtn" aria-label="Editar compromisso" data-act="proj-comp-editar" data-comp="${c.id}">${svg('pencil')}</button>`}</div>`;
+  const doDia = st.dia ? comps.filter(c=>c.data===`${mk}-${p2(st.dia)}`) : [];
+  const proximos = comps.filter(c=>c.data>=hoje).slice(0,6);
+  return `<div class="pcal">
+    <div class="pcal-h"><button type="button" data-act="proj-cal-mes" data-id="${p.id}" data-dir="-1" aria-label="Mês anterior">‹</button><b>${mLabel(mk)}</b><button type="button" data-act="proj-cal-mes" data-id="${p.id}" data-dir="1" aria-label="Próximo mês">›</button></div>
+    <div class="pcal-wd"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span><span>Dom</span></div>
+    <div class="pcal-grid">${cells}</div>
+    ${st.dia ? `<div class="pcal-list"><div class="card-h" style="margin:10px 0 4px"><b>Dia ${st.dia}</b>${ro?'':`<button class="btn sm pri" data-act="proj-comp-novo" data-id="${p.id}" data-data="${mk}-${p2(st.dia)}">${svg('plus')}Compromisso</button>`}</div>${doDia.length?doDia.map(linha).join(''):'<p class="muted" style="margin:0">Nenhum compromisso neste dia.</p>'}</div>` : ''}
+    ${proximos.length ? `<div class="pcal-list"><div style="font-weight:700;margin:12px 0 2px">Próximos compromissos</div>${proximos.map(linha).join('')}</div>` : ''}
+  </div>`;
+}
+function compForm(pid, id, dataPre){
+  const pr=projList().find(x=>x.id===pid); if(!pr) return;
+  const c=id?compList().find(x=>x.id===id):null;
+  form({title:(c?'Editar compromisso':'Novo compromisso')+' · '+pr.nome, submit:'Salvar', fields:[
+    {name:'desc',label:'O que é',req:true,value:c?c.desc:''},
+    {type:'row',items:[{name:'data',label:'Data',type:'date',req:true,value:c?c.data:(dataPre||todayISO())},{name:'valor',label:'Valor (opcional)',type:'money',value:c&&c.valor?(+c.valor).toLocaleString('pt-BR',{minimumFractionDigits:2}):''}]}],
+    extra:c?`<div class="confirm"><span style="flex:1">Apagar este compromisso?</span><button type="button" class="btn sm danger" data-comp-del="${c.id}">Apagar</button></div>`:'',
+    onSubmit:v=>{ const desc=(v.desc||'').trim(); if(!desc) return 'Descreva o compromisso'; if(!v.data) return 'Informe a data';
+      const valor=r2(parseNum(v.valor))||0;
+      S.config={...S.config,projCompromissos:[...compList().filter(x=>x.id!==id),{id:id||uid('cp'),projeto:pid,desc,data:v.data,valor}]};
+      save('config','geral',S.config); toast(id?'Compromisso salvo':'Compromisso marcado'); }});
 }
 function projForm(id){
   const p=id?projList().find(x=>x.id===id):{nome:'',meta:''};
@@ -2782,6 +2828,10 @@ const ACT = {
       }
       save('potes',d.pote,x); setTimeout(()=>openPote(d.pote),30); toast((venda?'Venda':'Compra')+' registrada: '+fmt(val)+(ref?(venda?' · voltou para a conta':' · saiu da conta'):'')); }});
   },
+  'proj-comp-novo'(d){ compForm(d.id, null, d.data); },
+  'proj-comp-editar'(d){ const c=compList().find(x=>x.id===d.comp); if(c) compForm(c.projeto, c.id); },
+  'proj-cal-mes'(d){ const cur=(UI.projCal&&UI.projCal.pid===d.id)?UI.projCal:{pid:d.id, mk:thisMonth(), dia:null}; const [y,m]=cur.mk.split('-').map(Number); const nd=new Date(y,m-1+(+d.dir),1); UI.projCal={pid:d.id, mk:nd.getFullYear()+'-'+p2(nd.getMonth()+1), dia:null}; render(); },
+  'proj-cal-dia'(d){ const cur=(UI.projCal&&UI.projCal.pid===d.id)?UI.projCal:{pid:d.id, mk:thisMonth(), dia:null}; UI.projCal={pid:d.id, mk:cur.mk, dia:(cur.dia===+d.dia?null:+d.dia)}; render(); },
   'novo-provento'(){ provForm(UI.provAba==='ex'?'ex':'br'); },
   'novo-credito'(d){ const prox=UI.fatMes||faturaExibida(thisMonth());
     form({title:'Estorno ou crédito na fatura', fields:[{name:'desc',label:'Descrição',req:true,value:'Estorno'},{type:'row',items:[{name:'valor',label:'Valor descontado',type:'money',req:true},{name:'mes',label:'Fatura de',type:'month',value:prox}]}],
@@ -3927,7 +3977,7 @@ document.addEventListener('click', e=>{
   if(t.closest('[data-close]') || t.matches('[data-scrim]')){ closeModal(); return; }
   const mn = t.closest('[data-mnav]'); if(mn){ UI.month=addMonth(UI.month,+mn.dataset.mnav); render(); return; }
   const act = t.closest('[data-act]');
-  if(act && readonlyView() && !['cores','backup','exportar','sair','fotos','foto-remover','sugerir','sugestao-enviar','ver-sugestoes','sugestoes','cal-dia','cal-mes','ajustes'].includes(act.dataset.act)){ toast('Só '+nomeParceiro()+' pode alterar'); return; }
+  if(act && readonlyView() && !['cores','backup','exportar','sair','fotos','foto-remover','sugerir','sugestao-enviar','ver-sugestoes','sugestoes','cal-dia','cal-mes','proj-cal-mes','proj-cal-dia','ajustes'].includes(act.dataset.act)){ toast('Só '+nomeParceiro()+' pode alterar'); return; }
   if(act){
     e.preventDefault();
     if(act.dataset.act==='apagar-pote'){ const id=act.dataset.pote; closeModal(); remove('potes',id); toast('Apagado'); return; }
@@ -3974,6 +4024,7 @@ document.addEventListener('click', e=>{
   const ep1=t.closest('[data-empr-pagar]'); if(ep1){ if(readonlyView()) return save(); emprPagar(ep1.dataset.emprPagar); return; }
   const ep2=t.closest('[data-empr-desf]'); if(ep2){ if(readonlyView()) return save(); emprDesfazer(ep2.dataset.emprDesf); return; }
   const prd=t.closest('[data-proj-reg-del]'); if(prd){ if(readonlyView()) return save(); S.config={...S.config,projGastos:(S.config.projGastos||[]).filter(g=>g.id!==prd.dataset.projRegDel)}; save('config','geral',S.config); toast('Gasto apagado do projeto'); render(); return; }
+  const cd=t.closest('[data-comp-del]'); if(cd){ S.config={...S.config,projCompromissos:compList().filter(x=>x.id!==cd.dataset.compDel)}; save('config','geral',S.config); closeModal(); toast('Compromisso apagado'); return; }
   const pd=t.closest('[data-proj-del]'); if(pd){ S.config={...S.config,projetos:projList().filter(x=>x.id!==pd.dataset.projDel)}; save('config','geral',S.config); closeModal(); toast('Projeto apagado'); return; }
   const ep3=t.closest('[data-empr-del]'); if(ep3){ salvarEmpr(emprList().filter(x=>x.id!==ep3.dataset.emprDel)); closeModal(); toast('Empréstimo apagado'); return; }
   const vc = t.closest('[data-virar-conta]'); if(vc){ if(readonlyView()) return save(); const mk=vc.dataset.mk; const q=JSON.parse(JSON.stringify(S.cartao[mk])); const x=q.compras.find(y=>y.id===vc.dataset.virarConta); if(!x) return;
