@@ -846,11 +846,19 @@ function remove(col,id){
 
 let unsubs=[], VIEW_DB=null;
 let CINFO_OK=false; // só deixa gravar as informações do cartão depois que elas carregaram do banco
-function subscribeAll(src){
+const SRC_CACHE={}; let CUR_KEY=null; // guarda os dados de cada tela (eu / parceiro) para não zerar ao trocar
+function subscribeAll(src,key){
+  key=key||(src===db?'eu':'parc');
+  if(CUR_KEY) SRC_CACHE[CUR_KEY]={orc:S.orc,cartao:S.cartao,potes:S.potes,config:S.config,cinfo:S.cinfo,meliuz:S.meliuz,prov:S.prov,hist:S.hist};
+  CUR_KEY=key;
   unsubs.forEach(u=>{ try{ u&&u(); }catch(e){} }); unsubs=[];
   VIEW_DB=src;
+  const cache=SRC_CACHE[key];
+  if(cache){ Object.assign(S,cache,{ready:8}); CINFO_OK=!!(cache.cinfo&&((cache.cinfo.parcelas||[]).length||(cache.cinfo.contas||[]).length)); UI.month=null; render(); }
+  else {
   Object.assign(S,{orc:{},cartao:{},potes:{},config:{reservaMeses:6,cartoes:['Nubank','MP','C6']},meliuz:{itens:[]},cinfo:{parcelas:[],contas:[]},prov:{itens:[],anos:{}},hist:{meses:{},anos:{}},ready:0});
   CINFO_OK=false; UI.month=null; render();
+  }
   const sync = document.getElementById('sync');
   const done = new Set();
   const mark = k => { if(!done.has(k)){ done.add(k); S.ready=done.size; if(S.ready>=8){ pickMonth(); } } render(); };
@@ -3148,9 +3156,9 @@ function setPerfil(p){
   if (p==='parceiro' && !C.parc) return;
   const prev=UI.perfil; UI.perfil=p;
   document.body.classList.toggle('ro', p==='parceiro');
-  if (p==='parceiro') { subscribeAll(window.__couple.dbFor(C.parc)); if(UI.view.startsWith('casal')) UI.view='inicio'; }
-  else if (p==='eu') { if (VIEW_DB!==db) subscribeAll(db); if(UI.view.startsWith('casal')) UI.view='inicio'; if(S.config.paleta) applyPal(S.config.paleta); }
-  else { UI.view='casal'; if (VIEW_DB!==db) subscribeAll(db); }
+  if (p==='parceiro') { subscribeAll(window.__couple.dbFor(C.parc),'parc'); if(UI.view.startsWith('casal')) UI.view='inicio'; }
+  else if (p==='eu') { if (VIEW_DB!==db) subscribeAll(db,'eu'); if(UI.view.startsWith('casal')) UI.view='inicio'; if(S.config.paleta) applyPal(S.config.paleta); }
+  else { UI.view='casal'; if (VIEW_DB!==db) subscribeAll(db,'eu'); }
   renderNav(); render(); window.scrollTo(0,0);
 }
 function pbtns(){
