@@ -820,6 +820,7 @@ const hashV = (location.hash||'').slice(1); if (VIEWS.some(x=>x.id===hashV)) UI.
 const queues = {};
 function save(col, id, data){
   if (readonlyView()) { toast('Você está vendo a tela de '+nomeParceiro()+'. Só '+nomeParceiro()+' pode alterar.'); render(); return; }
+  if (col==='cartaoinfo' && !CINFO_OK) { toast('Aguarde as informações do cartão carregarem antes de alterar.'); return; }
   // optimistic local update
   if (col==='orcamento') S.orc[id]=data;
   else if (col==='cartao') S.cartao[id]=data;
@@ -844,11 +845,12 @@ function remove(col,id){
 }
 
 let unsubs=[], VIEW_DB=null;
+let CINFO_OK=false; // só deixa gravar as informações do cartão depois que elas carregaram do banco
 function subscribeAll(src){
   unsubs.forEach(u=>{ try{ u&&u(); }catch(e){} }); unsubs=[];
   VIEW_DB=src;
   Object.assign(S,{orc:{},cartao:{},potes:{},config:{reservaMeses:6,cartoes:['Nubank','MP','C6']},meliuz:{itens:[]},cinfo:{parcelas:[],contas:[]},prov:{itens:[],anos:{}},hist:{meses:{},anos:{}},ready:0});
-  UI.month=null; render();
+  CINFO_OK=false; UI.month=null; render();
   const sync = document.getElementById('sync');
   const done = new Set();
   const mark = k => { if(!done.has(k)){ done.add(k); S.ready=done.size; if(S.ready>=8){ pickMonth(); } } render(); };
@@ -860,7 +862,7 @@ function subscribeAll(src){
   doc('meliuz/registro',d=>S.meliuz=Object.assign({itens:[]},d),'m');
   doc('proventos/lista',d=>S.prov=Object.assign({itens:[],anos:{}},d),'v');
   doc('historico/geral',d=>S.hist=Object.assign({meses:{},anos:{}},d),'h');
-  doc('cartaoinfo/geral',d=>{ S.cinfo=Object.assign({parcelas:[],contas:[]},d); if(src===db) setTimeout(migrarParcelas,0); },'k');
+  doc('cartaoinfo/geral',d=>{ S.cinfo=Object.assign({parcelas:[],contas:[]},d); CINFO_OK=true; if(src===db) setTimeout(migrarParcelas,0); },'k');
 }
 async function boot(){
   renderNav();
