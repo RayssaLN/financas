@@ -1387,7 +1387,7 @@ function cartaoMes(mk,o){
     r.push({cat:x.cat||'',desc:x.desc,card:x.cartao,valor:+v||0,guardado:!!x.guardado,info:`${nc(x.cartao)} · parcela ${b+1}/${n}`}); }); }
   (S.cartao[mk]?.compras||[]).filter(x=>!x.parcela).forEach(x=>r.push({cat:x.cat||'',desc:x.desc,card:x.cartao,valor:+x.valor||0,guardado:!!x.guardado,info:`${nc(x.cartao)} · ${x.data.slice(8,10)}/${x.data.slice(5,7)}`}));
   (S.cinfo.contas||[]).filter(x=>(!x.desde||mk>=addMonth(x.desde,-1))&&!(S.cartao[mk]?.compras||[]).some(y=>!y.parcela&&y.cartao===x.cartao&&semAcento(y.desc)===semAcento(x.desc)))
-    .forEach(x=>r.push({cat:catDaConta(x,o),conta:true,desc:x.desc,card:x.cartao,valor:+x.valor||0,guardado:guardadoNoMes(x,mk),info:`${nc(x.cartao)} · todo mês`}));
+    .forEach(x=>r.push({cat:catDaConta(x,o),conta:true,desc:x.desc,card:x.cartao,valor:+x.valor||0,guardado:contaGuardada(x)&&guardadoNoMes(x,mk),info:`${nc(x.cartao)} · todo mês`}));
   return r;
 }
 function cartaoNaCat(o,catK){
@@ -1396,7 +1396,7 @@ function cartaoNaCat(o,catK){
   const mk=o.mes||UI.month, por={};
   const add=(nome,e)=>{ const k=semAcento(nome); (por[k]=por[k]||{nome,itens:[]}).itens.push(e); };
   (S.cartao[mk]?.compras||[]).filter(x=>x.guardado&&!x.fora&&x.cat&&x.cat.split('|')[0]===catK).forEach(x=>add(x.cat.split('|')[1],{desc:x.desc,card:x.cartao,valor:+x.valor||0}));
-  (S.cinfo.contas||[]).filter(x=>guardadoNoMes(x,mk)&&catDaConta(x,o).split('|')[0]===catK&&!(S.cartao[mk]?.compras||[]).some(y=>!y.parcela&&y.cartao===x.cartao&&semAcento(y.desc)===semAcento(x.desc)))
+  (S.cinfo.contas||[]).filter(x=>contaGuardada(x)&&guardadoNoMes(x,mk)&&catDaConta(x,o).split('|')[0]===catK&&!(S.cartao[mk]?.compras||[]).some(y=>!y.parcela&&y.cartao===x.cartao&&semAcento(y.desc)===semAcento(x.desc)))
     .forEach(x=>add(x.desc,{desc:x.desc,card:x.cartao,valor:+x.valor||0}));
   return por;
 }
@@ -4043,7 +4043,7 @@ document.addEventListener('click', e=>{
     S.cinfo={...S.cinfo,contas:[...(S.cinfo.contas||[]),conta],guardados:g}; save('cartaoinfo','geral',S.cinfo); toast(x.desc+' agora cai todo mês no '+(x.cartao==='MP'?'Mercado Pago':x.cartao)+' · já guardado este mês'); return; }
   const gd = t.closest('[data-guardar]'); if(gd){ const c=(S.cinfo.contas||[]).find(x=>x.id===gd.dataset.guardar); if(c){ marcarGuardado([c]); toast(fmt(c.valor)+' guardado para '+c.desc); } return; }
   if(t.closest('[data-guardar-todas]')){ const l=(S.cinfo.contas||[]).filter(c=>contaGuardada(c)&&!contaGuardadaNoCiclo(c)); marcarGuardado(l); toast(fmt(sum(l,c=>c.valor))+' guardado na caixinha do cartão'); return; }
-  const dg = t.closest('[data-desguardar]'); if(dg){ if(readonlyView()) return save(); const c=(S.cinfo.contas||[]).find(x=>x.id===dg.dataset.desguardar); if(!c) return; const g=JSON.parse(JSON.stringify(S.cinfo.guardados||{})); const ci=Object.keys(g).find(k=>g[k]&&g[k][c.id])||cicloConta(c); const r=(g[ci]||{})[c.id];
+  const dg = t.closest('[data-desguardar]'); if(dg){ if(readonlyView()) return save(); const c=(S.cinfo.contas||[]).find(x=>x.id===dg.dataset.desguardar); if(!c) return; const ci=cicloConta(c); const g=JSON.parse(JSON.stringify(S.cinfo.guardados||{})); const r=(g[ci]||{})[c.id];
     if(r&&r.pote&&S.potes[r.pote]){ const q=JSON.parse(JSON.stringify(S.potes[r.pote])); q.movimentos=(q.movimentos||[]).filter(m=>m.id!==r.mov); save('potes',r.pote,q); }
     if(g[ci]) delete g[ci][c.id]; S.cinfo={...S.cinfo,guardados:g}; save('cartaoinfo','geral',S.cinfo); toast(c.desc+': desfeito'); return; }
   const mvp = t.closest('[data-mover-parc]'), dfp = t.closest('[data-desfaz-parc]');
