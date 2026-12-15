@@ -2497,6 +2497,39 @@ const defDate = () => { const t=todayISO(); return t.startsWith(UI.month)?t:UI.m
 
 function ensureOrc(mk){ return S.orc[mk] ? JSON.parse(JSON.stringify(S.orc[mk])) : {mes:mk,renda:0,rendaPrevista:0,itens:[],avulsos:[]}; }
 
+/* ===== apagar algo com dinheiro na caixinha: escolher de onde sai o valor ===== */
+function cxRefsItem(kind,id){
+  const refs=[]; let desc='';
+  if(kind==='conta'){ const c=(S.cinfo.contas||[]).find(x=>x.id===id); if(!c) return null; desc=c.desc||'Conta';
+    Object.values(S.cinfo.guardados||{}).forEach(g=>{ const r=(g||{})[id]; if(r&&r.pote&&r.mov) refs.push({pote:r.pote,mov:r.mov}); }); }
+  else if(kind==='compra'){ const x=((S.cartao[UI.month]||{}).compras||[]).find(y=>y.id===id); if(!x) return null; desc=x.desc||'Compra';
+    if(x.cxPote&&x.cxMov) refs.push({pote:x.cxPote,mov:x.cxMov}); }
+  else if(kind==='parcela'){ const p=(S.cinfo.parcelas||[]).find(x=>x.id===id); if(!p) return null; desc=p.desc||'Parcela';
+    Object.values(p.cxRef||{}).forEach(r=>{ if(r&&r.pote&&r.mov) refs.push({pote:r.pote,mov:r.mov}); }); }
+  const valor=r2(refs.reduce((t,r)=>{ const m=((S.potes[r.pote]||{}).movimentos||[]).find(m=>m.id===r.mov); return t+(m?(+m.valor||0):0); },0));
+  return {desc,refs,valor};
+}
+function destinoHtml(kind,id,info){
+  return `<h3>Apagar ${esc(info.desc)}?</h3><p class="sub">Tem ${fmt(info.valor)} guardado na caixinha. Onde esse dinheiro deve ficar?</p>
+  <div class="actions" style="flex-direction:column;align-items:stretch;gap:8px">
+    <button class="btn pri" data-act="apagar-dest" data-kind="${kind}" data-id="${id}" data-dest="saldo">Volta pro saldo</button>
+    <button class="btn" data-act="apagar-dest" data-kind="${kind}" data-id="${id}" data-dest="caixinha">Só tira da caixinha (vira gasto do mês)</button>
+    <button class="btn ghost" data-act="apagar-dest" data-kind="${kind}" data-id="${id}" data-dest="nada">Não mexe em nenhum dos dois</button>
+  </div>`;
+}
+function apagarItem(kind,id,dest){
+  if(readonlyView()) return save();
+  const info=cxRefsItem(kind,id); if(!info) return;
+  if(dest!=='nada'){ info.refs.forEach(r=>{ const pt=S.potes[r.pote]; if(pt){ const q=JSON.parse(JSON.stringify(pt)); q.movimentos=(q.movimentos||[]).filter(m=>m.id!==r.mov); save('potes',r.pote,q); } }); }
+  if(dest!=='saldo' && info.valor>0){ const mk=thisMonth(); const o=JSON.parse(JSON.stringify(orcPara(mk))); o.avulsos=o.avulsos||[];
+    o.avulsos.push({id:uid('a'),data:todayISO(),desc:(dest==='nada'?'':'Apagado (caixinha): ')+info.desc,valor:info.valor,forma:'pix',cat:'gerais'}); save('orcamento',mk,o); }
+  if(kind==='conta'){ const g=JSON.parse(JSON.stringify(S.cinfo.guardados||{})); Object.keys(g).forEach(k=>{ if(g[k]) delete g[k][id]; });
+    S.cinfo={...S.cinfo,guardados:g,contas:(S.cinfo.contas||[]).filter(x=>x.id!==id)}; save('cartaoinfo','geral',S.cinfo); }
+  else if(kind==='compra'){ const c=JSON.parse(JSON.stringify(S.cartao[UI.month])); c.compras=(c.compras||[]).filter(x=>x.id!==id); save('cartao',UI.month,c);
+    if((S.cinfo.parcelas||[]).some(p=>p.compraId===id)) save('cartaoinfo','geral',{...S.cinfo,parcelas:S.cinfo.parcelas.filter(p=>p.compraId!==id)}); }
+  else if(kind==='parcela'){ save('cartaoinfo','geral',{...S.cinfo,parcelas:(S.cinfo.parcelas||[]).filter(x=>x.id!==id)}); }
+  toast(dest==='saldo'?'Apagado · dinheiro voltou pro saldo':dest==='caixinha'?'Apagado · tirado da caixinha, virou gasto do mês':'Apagado · caixinha e saldo não mudaram');
+}
 const ACT = {
   'novo-item'(d){
     form({title:'Novo item em '+CAT[d.cat||'gerais'].n, fields:[
@@ -2821,7 +2854,7 @@ const ACT = {
       toast(q===0?`Nada na fatura de ${mLabel(v.mes).toLowerCase()}${v.juntarProx?' · '+(jt[addMonth(v.mes,1)]||1)+' na seguinte':''} · termina em ${mLabel(fim).toLowerCase()}`:q>1?`${q} parcelas na fatura de ${mLabel(v.mes).toLowerCase()} · termina em ${mLabel(fim).toLowerCase()}`:'Fatura de '+mLabel(v.mes).toLowerCase()+' com 1 parcela, normal'); }});
   },
   'editar-parcela'(d){ parcForm(d.id); },
-  'apagar-parcela'(d){ const pp=(S.cinfo.parcelas||[]).find(x=>x.id===d.id); if(pp) parcCxUndo(pp); save('cartaoinfo','geral',{...S.cinfo,parcelas:(S.cinfo.parcelas||[]).filter(x=>x.id!==d.id)}); toast('Apagada'); },
+  'apagar-parcela'(d){ const info=cxRefsItem('parcela',d.id); if(info&&info.refs.length){ modal(destinoHtml('parcela',d.id,info)); return; } apagarItem('parcela',d.id,'nada'); toast('Apagada'); },
   'nova-conta'(){ const cards=S.config.cartoes||['Nubank']; gastoRapido({recorrente:true,forma:'card:'+cards[0],guardado:(UI.contasTab||'guardado')==='guardado'}); },
   'comprar-ativo'(){ const inv=potesList('investimento'); if(!inv.length){ toast('Crie um investimento primeiro (ex.: Ações, FIIs, Cripto)'); return; }
     form({title:'Comprar ou vender ativo', submit:'Continuar', fields:[{name:'pote',label:'Em qual investimento',type:'select',options:inv.map(p=>[p.id,p.nome+(p.classe?' ('+p.classe+')':'')]),value:inv[0].id}],
@@ -2859,7 +2892,8 @@ const ACT = {
       onSubmit:v=>{ const lst=[...(S.cinfo.creditos||[]),{id:uid('e'),cartao:d.cartao,mes:v.mes,desc:v.desc.trim(),valor:r2(parseNum(v.valor))}]; save('cartaoinfo','geral',{...S.cinfo,creditos:lst}); toast('Estorno lançado'); }});
   },
   'editar-conta'(d){ contaForm(d.id); },
-  'apagar-conta'(d){ save('cartaoinfo','geral',{...S.cinfo,contas:(S.cinfo.contas||[]).filter(x=>x.id!==d.id)}); toast('Apagada'); },
+  'apagar-dest'(d){ apagarItem(d.kind,d.id,d.dest); closeModal(); },
+  'apagar-conta'(d){ const info=cxRefsItem('conta',d.id); if(info&&info.refs.length){ modal(destinoHtml('conta',d.id,info)); return; } apagarItem('conta',d.id,'nada'); },
   'criar-cx-cartao'(){ save('potes','caixinha-cartao',{nome:'Caixinha do cartão',tipo:'cartao',classe:'Renda fixa',meta:0,reserva:false,cor:'#6b5bd3',ordem:50,instituicao:'',movimentos:[]}); },
   'nova-renda'(){ const o=ensureOrc(UI.month); if(!o.rendas||!o.rendas.length){ o.rendas=[{nome:'Salário',previsto:+o.rendaPrevista||0,real:+o.renda||0}]; } o.rendas.push({nome:'Nova renda',previsto:0,real:0}); save('orcamento',UI.month,o); },
   'backup'(){
@@ -4083,7 +4117,7 @@ document.addEventListener('click', e=>{
   const da = t.closest('[data-del-avulso]'); if(da){ const o=ensureOrc(UI.month); const a=(o.avulsos||[]).find(i=>i.id===da.dataset.delAvulso); if(a&&a.itemId){ const it=(o.itens||[]).find(i=>i.id===a.itemId); if(it) it.real=Math.max(0,r2((+it.real||0)-a.valor)); } o.avulsos=(o.avulsos||[]).filter(i=>i.id!==da.dataset.delAvulso); save('orcamento',UI.month,o); if(a&&a.contaAgendadaId){ S.config={...S.config,contasAgendadas:(S.config.contasAgendadas||[]).filter(x=>x.id!==a.contaAgendadaId)}; save('config','geral',S.config); } toast(a&&a.itemId?'Apagado da lista e da categoria':'Apagado'); return; }
   const gpr = t.closest('[data-guardar-parc]'); if(gpr){ if(readonlyView()) return save(); toggleParcelaGuardada(gpr.dataset.guardarParc); return; }
   const gc = t.closest('[data-guardar-compra]'); if(gc){ if(readonlyView()) return save(); const gpc=parcDaCompra(gc.dataset.guardarCompra); if(gpc){ toggleParcelaGuardada(gpc.id); return; } const gx=(S.cartao[gc.dataset.mk]?.compras||[]).find(q=>q.id===gc.dataset.guardarCompra); if(gx&&gx.guardado) toggleGuardarCompra(gx.id,gc.dataset.mk); else guardarCompraForm(gc.dataset.guardarCompra, gc.dataset.mk); return; }
-  const dc = t.closest('[data-del-compra]'); if(dc){ if(readonlyView()) return save(); const c=JSON.parse(JSON.stringify(S.cartao[UI.month])); const del=c.compras.find(x=>x.id===dc.dataset.delCompra); c.compras=c.compras.filter(x=>x.id!==dc.dataset.delCompra); save('cartao',UI.month,c); if(del&&del.guardado) tirarDaCaixinha(del); if((S.cinfo.parcelas||[]).some(p=>p.compraId===dc.dataset.delCompra)){ save('cartaoinfo','geral',{...S.cinfo,parcelas:S.cinfo.parcelas.filter(p=>p.compraId!==dc.dataset.delCompra)}); toast('Compra e parcelas apagadas'); } else toast('Compra apagada'); return; }
+  const dc = t.closest('[data-del-compra]'); if(dc){ if(readonlyView()) return save(); { const inf=cxRefsItem('compra',dc.dataset.delCompra); if(inf&&inf.refs.length){ modal(destinoHtml('compra',dc.dataset.delCompra,inf)); return; } } const c=JSON.parse(JSON.stringify(S.cartao[UI.month])); const del=c.compras.find(x=>x.id===dc.dataset.delCompra); c.compras=c.compras.filter(x=>x.id!==dc.dataset.delCompra); save('cartao',UI.month,c); if(del&&del.guardado) tirarDaCaixinha(del); if((S.cinfo.parcelas||[]).some(p=>p.compraId===dc.dataset.delCompra)){ save('cartaoinfo','geral',{...S.cinfo,parcelas:S.cinfo.parcelas.filter(p=>p.compraId!==dc.dataset.delCompra)}); toast('Compra e parcelas apagadas'); } else toast('Compra apagada'); return; }
   const as = t.closest('[data-add-solta]'); if(as){ if(readonlyView()) return save(); let c=null; Object.values(S.cartao).forEach(m=>(m.compras||[]).forEach(x=>{ if(x.id===as.dataset.addSolta) c=x; })); if(c){ addParcelaDeCompra(c,'limite'); toast(c.desc+' adicionada às parcelas'); } return; }
   const dm = t.closest('[data-del-mov]'); if(dm){ const id=dm.dataset.pote; const p=JSON.parse(JSON.stringify(S.potes[id])); const mvd=p.movimentos.find(m=>m.id===dm.dataset.delMov); if(mvd&&mvd.gasto) tirarDoGasto(mvd.gasto); if(mvd&&mvd.receb) tirarRecebido(mvd.receb); tirarEspelho(mvd);
     if(mvd){ if(mvd.conta) tirarMovConta(mvd.conta); else { const mt=/^(Compra|Venda) .* ([^ ]+)$/.exec(String(mvd.obs||'')); const cc=contaCorretora(); if(mt&&cc&&id!==cc.id){ const ativo=mt[2]; const lc=(S.potes[cc.id].movimentos||[]).find(m=>m.data===mvd.data&&Math.abs(m.valor-mvd.valor)<0.005&&/^(Compra|Venda) de /.test(String(m.obs||''))&&String(m.obs).includes(' '+ativo+' ')); if(lc) tirarMovConta({pote:cc.id,mov:lc.id}); } } } p.movimentos=p.movimentos.filter(m=>m.id!==dm.dataset.delMov); save('potes',id,p); openPote(id); return; }
