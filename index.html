@@ -267,6 +267,7 @@ h2{font-family:var(--display);font-weight:600;font-size:1.08rem;margin:0;letter-
 /* ---------- building blocks ---------- */
 .grid{display:grid;gap:14px}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g21{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
@@ -553,6 +554,7 @@ tfoot td{font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
 
 @media (max-width: 980px){
   .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
   .g21{grid-template-columns:1fr}
   .quick{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -586,6 +588,7 @@ tfoot td{font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
 }
 @media (max-width: 420px){
   .g4{grid-template-columns:1fr 1fr}
+  .g5{grid-template-columns:1fr 1fr}
   .stat .val{font-size:1.15rem}
   .frow{grid-template-columns:1fr}
 }
@@ -1934,18 +1937,18 @@ function provEditForm(id){
 function vRend(){
   const F=rendFontes(); const anos=[...new Set(Object.keys(F).map(m=>m.slice(0,4)))].sort();
   const ano = UI.rendAno && anos.includes(UI.rendAno) ? UI.rendAno : (anos[anos.length-1]||thisMonth().slice(0,4));
-  const tot=(m,f)=>f?(F[m]||{})[f]||0:sum(Object.values(F[m]||{}));
+  const tot=(m,f)=>f?(F[m]||{})[f]||0:sum(Object.entries(F[m]||{}).filter(([k])=>k!=='Investimentos').map(([,v])=>v));
   const ms=Array.from({length:12},(_,i)=>ano+'-'+String(i+1).padStart(2,'0')).filter(m=>m<=thisMonth());
   const tAno=sum(ms,m=>tot(m)), provAno=sum(ms,m=>tot(m,'Proventos Brasil')+tot(m,'Proventos exterior'));
   const comDado=ms.filter(m=>tot(m)>0);
-  let h = head('Investir','Rendimentos totais','Tudo o que seu dinheiro rendeu sozinho: reserva, caixinhas, investimentos e proventos', `<div class="actions"><button class="btn" data-act="novo-mov" data-tipo="rendimento">${svg('plus')}Rendimento</button><button class="btn pri" data-act="novo-provento">${svg('plus')}Provento</button></div>`);
+  let h = head('Investir','Rendimentos totais','Tudo o que seu dinheiro rendeu sozinho: reserva, caixinhas e proventos', `<div class="actions"><button class="btn" data-act="novo-mov" data-tipo="rendimento">${svg('plus')}Rendimento</button><button class="btn pri" data-act="novo-provento">${svg('plus')}Provento</button></div>`);
   h += `<div class="chips" style="margin:-6px 0 16px">${anos.map(y=>`<button class="chip" data-rend-ano="${y}" aria-pressed="${y===ano}">${y}</button>`).join('')}</div>`;
   const totalGeral=sum(Object.keys(F),m=>tot(m));
   h += `<div class="grid g4"><div class="card stat hero"><div class="lbl">Rendeu em ${ano}</div><div class="val pos">${fmt(tAno)}</div><div class="ft">Média ${fmt(comDado.length?tAno/comDado.length:0)} por mês</div></div>
     <div class="card stat"><div class="lbl">Proventos em ${ano}</div><div class="val sm pos">${fmt(provAno)}</div><div class="ft">Brasil + exterior</div></div>
-    <div class="card stat"><div class="lbl">Reserva e caixinhas em ${ano}</div><div class="val sm pos">${fmt(tAno-provAno)}</div></div>
+    <div class="card stat"><div class="lbl">Reserva e caixinhas em ${ano}</div><div class="val sm ${tAno-provAno<0?'neg':'pos'}">${fmt(tAno-provAno)}</div><div class="ft">Reserva, caixinhas e do cartão</div></div>
     <div class="card stat"><div class="lbl">Desde ${anos[0]||'—'}</div><div class="val sm pos">${fmt(totalGeral)}</div><div class="ft">Tudo o que já rendeu</div></div></div>`;
-  const fontes=FONTES.filter(([f])=>ms.some(m=>tot(m,f)));
+  const fontes=FONTES.filter(([f])=>f!=='Investimentos'&&ms.some(m=>tot(m,f)));
   const ser=fontes.map(([f,c])=>({name:f,color:c,values:ms.map(m=>tot(m,f))}));
   h += `<div class="card section"><div class="card-h"><div><h2>Rendimento por mês em ${ano}</h2></div></div>${barChart({labels:ms.map(mShort),series:ser,stacked:true,h:230})}${legend(ser)}</div>`;
   // ano a ano (como a aba Rend. anual)
