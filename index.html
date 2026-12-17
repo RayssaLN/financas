@@ -4269,6 +4269,7 @@ function comprasNovasNoRender(){
   const chave=CUR_KEY||'eu';
   const ids=[]; Object.values(S.cartao||{}).forEach(m=>(m.compras||[]).forEach(c=>ids.push(c.id)));
   if(!SEEN_COMPRAS[chave] || Date.now()-APP_T0<2500){ SEEN_COMPRAS[chave]=new Set(ids); return new Set(); }
+  if(!(UI.view==='cartao' && UI.cTab==='compras')) return new Set(); // só anima quando a lista de compras do cartão está na tela
   const novas=new Set(ids.filter(id=>!SEEN_COMPRAS[chave].has(id)));
   novas.forEach(id=>SEEN_COMPRAS[chave].add(id));
   return novas;
