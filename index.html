@@ -769,6 +769,7 @@ const VIEWS = [
   {g:'Investir', id:'rendimentos', n:'Rendimentos totais', short:'Rendimentos', i:'rend'},
   {g:'Investir', id:'carteira', n:'Análise da carteira', short:'Carteira', i:'carteira'},
   {g:'Investir', id:'patrimonio', n:'Patrimônio', i:'casa'},
+  {g:'Dia a dia', id:'assistente', n:'Assistente', short:'Assistente', i:'home'},
 ];
 const BNAV_ALL = ['inicio','gastos','cartao','caixinhas'];
 const VIEWS_ALL = VIEWS;
@@ -1934,6 +1935,62 @@ function provEditForm(id){
     toast('Provento atualizado');
   }});
 }
+
+/* ===== Assistente (sem IA externa): perguntas fixas calculadas com os dados do app ===== */
+const ASST_SUG=['Quanto sobrou este mês?','Quanto gastei este mês?','Quanto rendeu a reserva este ano?','Quanto rendeu em caixinhas este ano?','Quanto rendeu em proventos este ano?','Quanto tenho lançado no cartão este mês?'];
+const normTxt=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function asstRendAno(ano, incluiProv){
+  const F=rendFontes(); const ms=Array.from({length:12},(_,i)=>ano+'-'+String(i+1).padStart(2,'0')).filter(m=>m<=thisMonth());
+  let cx=0, pv=0;
+  ms.forEach(m=>{ Object.entries(F[m]||{}).forEach(([k,v])=>{ if(k==='Investimentos') return; if(k.startsWith('Proventos')) pv+=v; else cx+=v; }); });
+  return {cx:r2(cx), pv:r2(pv)};
+}
+function answerAssist(q){
+  const t=normTxt(q), mk=thisMonth(), ano=mk.slice(0,4), out=[];
+  const pote=potesList().find(p=>p.nome && t.includes(normTxt(p.nome)));
+  if(pote){
+    const ganho=potGanho(pote), ano2=sum((pote.movimentos||[]).filter(m=>m.tipo==='rendimento'&&m.data.startsWith(ano)),m=>m.valor);
+    return `<h3 style="margin:0 0 8px">${esc(pote.nome)}</h3><p>Saldo atual: <b>${fmt(potSaldo(pote))}</b></p><p>Rendeu em ${ano}: <b>${fmt(ano2)}</b></p><p class="muted" style="margin:0">Rendeu no total: ${fmt(ganho)}</p>`;
+  }
+  if(/sobr|saldo|dinheiro livre|sobra/.test(t)){
+    const o=orcOf(mk), tt=orcTotals(o);
+    out.push(`<p>Saldo em conta deste mês: <b>${fmt(saldoConta(mk))}</b> (renda ${fmt(tt.renda)} menos gastos ${fmt(tt.desp)}).</p>`);
+  }
+  if(/gast|gastei|despesa/.test(t)){
+    const tt=orcTotals(orcOf(mk));
+    const top=Object.entries(tt.byCat).filter(([,b])=>b.real>0).sort((a,b)=>b[1].real-a[1].real).slice(0,3)
+      .map(([k,b])=>`${esc((CATS.find(c=>c.k===k)||{n:k}).n)}: ${fmt(b.real)}`);
+    out.push(`<p>Gastos deste mês: <b>${fmt(tt.desp)}</b>.</p>${top.length?`<p class="muted" style="margin:0">Maiores: ${top.join(' · ')}</p>`:''}`);
+  }
+  if(/reserva/.test(t)){
+    const r=reservaPot();
+    out.push(r?`<p>Reserva de emergência: <b>${fmt(potSaldo(r))}</b>. Rendeu em ${ano}: <b>${fmt(sum((r.movimentos||[]).filter(m=>m.tipo==='rendimento'&&m.data.startsWith(ano)),m=>m.valor))}</b>.</p>`:'<p>Você ainda não tem uma reserva de emergência.</p>');
+  }
+  if(/cart|fatura/.test(t)){
+    const cards=(S.config.cartoes||[]).filter(c=>faturaOf(mk,c)>0);
+    const tot=faturaOf(mk);
+    out.push(`<p>Lançado no cartão em ${mShort(mk)}: <b>${fmt(tot)}</b>.</p>${cards.length?`<p class="muted" style="margin:0">${cards.map(c=>`${esc(c)}: ${fmt(faturaOf(mk,c))}`).join(' · ')}</p>`:''}`);
+  }
+  if(/rend|juros|dividend|proventos/.test(t) && !out.length){
+    const a=asstRendAno(ano);
+    if(/prov|dividend|juros/.test(t)) out.push(`<p>Proventos em ${ano} (dividendos, juros sobre capital e rendimentos de FIIs): <b>${fmt(a.pv)}</b>.</p>`);
+    else out.push(`<p>Caixinhas e reserva renderam em ${ano}: <b>${fmt(a.cx)}</b>.</p><p class="muted" style="margin:0">Proventos em ${ano}: ${fmt(a.pv)}. Investimentos não entram aqui.</p>`);
+  }
+  if(/caixinha/.test(t) && !out.length){
+    const a=asstRendAno(ano);
+    out.push(`<p>Caixinhas e reserva renderam em ${ano}: <b>${fmt(a.cx)}</b>.</p>`);
+  }
+  if(!out.length) return `<p>Ainda não sei responder isso. Tente uma destas perguntas:</p><div class="chips">${ASST_SUG.map(s=>`<button class="chip" data-act="asst" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+  return out.join('');
+}
+function vAssistente(){
+  const q=UI.assistQ||'';
+  let h=head('Ajuda','Assistente','Pergunte sobre o seu dinheiro. As respostas saem só dos dados do app, sem IA externa.');
+  h+=`<div class="card" style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="asst-q" type="text" value="${esc(q)}" placeholder="Ex.: quanto sobrou este mês?" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter'){ACT['asst-ask']()}"><button class="btn pri" data-act="asst-ask">Perguntar</button></div>`;
+  h+=`<div class="chips" style="margin-bottom:14px">${ASST_SUG.map(s=>`<button class="chip" data-act="asst" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+  h+=`<div class="card">${q?answerAssist(q):'<p class="muted" style="margin:0">Escolha uma sugestão ou escreva sua pergunta.</p>'}</div>`;
+  return h;
+}
 function vRend(){
   const F=rendFontes(); const anos=[...new Set(Object.keys(F).map(m=>m.slice(0,4)))].sort();
   const ano = UI.rendAno && anos.includes(UI.rendAno) ? UI.rendAno : (anos[anos.length-1]||thisMonth().slice(0,4));
@@ -2534,6 +2591,8 @@ function apagarItem(kind,id,dest){
   toast(dest==='saldo'?'Apagado · dinheiro voltou pro saldo':dest==='caixinha'?'Apagado · tirado da caixinha, virou gasto do mês':'Apagado · caixinha e saldo não mudaram');
 }
 const ACT = {
+  'asst'(d){ UI.assistQ=d.q||''; render(); },
+  'asst-ask'(){ const el=document.getElementById('asst-q'); UI.assistQ=el?el.value.trim():''; render(); },
   'novo-item'(d){
     form({title:'Novo item em '+CAT[d.cat||'gerais'].n, fields:[
       {name:'nome',label:'Nome do item (ex.: Farmácia, Presentes)',req:true},
@@ -4162,7 +4221,7 @@ function render(){
   pickMonth();
   // keep focus on inline inputs across re-render
   const ae=document.activeElement; const key = ae && ae.id ? '#'+ae.id : (ae && ae.dataset && ae.dataset.item ? `[data-item="${ae.dataset.item}"][data-f="${ae.dataset.f}"]` : null);
-  const V={inicio:vInicio,gastos:vGastos,cartao:vCartao,caixinhas:vCaixinhas,reserva:vReserva,investimentos:vInvest,rendimentos:vRend,carteira:vCarteira,meliuz:vMeliuz,melimais:vMeliMais,emprestimos:vEmprestimos,projetos:vProjetos,patrimonio:vPatrimonio,casal:vCasal,'casal-cx':vCasalCx,'casal-role':vRole};
+  const V={assistente:vAssistente,inicio:vInicio,gastos:vGastos,cartao:vCartao,caixinhas:vCaixinhas,reserva:vReserva,investimentos:vInvest,rendimentos:vRend,carteira:vCarteira,meliuz:vMeliuz,melimais:vMeliMais,emprestimos:vEmprestimos,projetos:vProjetos,patrimonio:vPatrimonio,casal:vCasal,'casal-cx':vCasalCx,'casal-role':vRole};
   if(UI.perfil==='casal' && !UI.view.startsWith('casal')) UI.view='casal';
   if(UI.perfil!=='casal' && UI.view.startsWith('casal')) UI.view='inicio';
   const _cn = UI.perfil!=='casal' ? nomeView(UI.view) : null;
