@@ -1945,6 +1945,16 @@ function asstRendAno(ano, incluiProv){
   ms.forEach(m=>{ Object.entries(F[m]||{}).forEach(([k,v])=>{ if(k==='Investimentos') return; if(k.startsWith('Proventos')) pv+=v; else cx+=v; }); });
   return {cx:r2(cx), pv:r2(pv)};
 }
+
+const ASST_STOP=new Set(['quanto','quantos','quanta','quantas','gastei','gasto','gastos','gastou','paguei','pago','com','em','no','na','de','do','da','dos','das','esse','este','essa','essas','esses','mes','neste','nesse','nessa','o','a','os','as','um','uma','foi','fiz','lancei','total','sobre','tenho','lancado','lancados','ao','pra','para','por','meu','minha','ja','me','mim','ano','hoje','esta','deste','desse']);
+function asstBuscaLancamentos(termo, mk){
+  const itens=[];
+  const o=orcOf(mk)||{};
+  (o.avulsos||[]).forEach(a=>{ if(normTxt(a.desc).includes(termo)) itens.push({d:a.desc, v:+a.valor||0}); });
+  (o.itens||[]).forEach(i=>{ if(normTxt(i.nome).includes(termo) && (+i.real||0)>0) itens.push({d:i.nome, v:+i.real||0}); });
+  const c=S.cartao[mk]; ((c&&c.compras)||[]).forEach(x=>{ const d=x.desc||x.nome||''; if(normTxt(d).includes(termo)) itens.push({d, v:+x.valor||0}); });
+  return itens;
+}
 function answerAssist(q){
   const t=normTxt(q), mk=thisMonth(), ano=mk.slice(0,4), out=[];
   const pote=potesList().find(p=>p.nome && t.includes(normTxt(p.nome)));
@@ -1956,7 +1966,13 @@ function answerAssist(q){
     const o=orcOf(mk), tt=orcTotals(o);
     out.push(`<p>Saldo em conta deste mês: <b>${fmt(saldoConta(mk))}</b> (renda ${fmt(tt.renda)} menos gastos ${fmt(tt.desp)}).</p>`);
   }
-  if(/gast|gastei|despesa/.test(t)){
+  const termo=t.replace(/[?!.,]/g,' ').split(/\s+/).filter(w=>w && !ASST_STOP.has(w)).join(' ');
+  if(/gast|gastei|paguei|despesa/.test(t) && termo){
+    const itens=asstBuscaLancamentos(termo, mk);
+    const tot=sum(itens,x=>x.v);
+    if(!itens.length) out.push(`<p>Não encontrei lançamentos de "${esc(termo)}" em ${mShort(mk)}.</p>`);
+    else out.push(`<p>Gastos com "${esc(termo)}" em ${mShort(mk)}: <b>${fmt(tot)}</b> (${itens.length} lançamento${itens.length>1?'s':''}).</p><p class="muted" style="margin:0">${itens.slice(0,5).map(x=>`${esc(x.d)}: ${fmt(x.v)}`).join(' · ')}</p>`);
+  } else if(/gast|gastei|despesa/.test(t)){
     const tt=orcTotals(orcOf(mk));
     const top=Object.entries(tt.byCat).filter(([,b])=>b.real>0).sort((a,b)=>b[1].real-a[1].real).slice(0,3)
       .map(([k,b])=>`${esc((CATS.find(c=>c.k===k)||{n:k}).n)}: ${fmt(b.real)}`);
