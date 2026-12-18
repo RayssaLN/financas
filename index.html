@@ -744,6 +744,17 @@ const I = {
   casa:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   emprest:'<path d="M3 12h4l3 3h4a2 2 0 0 0 0-4h-3"/><path d="M7 12V8a2 2 0 0 1 2-2h3"/><circle cx="17" cy="6" r="3"/><path d="M3 19h12l6-4"/>',
   home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+  bulb:'<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  expand:'<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>',
+  pie:'<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  chevDown:'<path d="M6 9l6 6 6-6"/>',
+  chevLeft:'<path d="M15 18l-6-6 6-6"/>',
+  chevRight:'<path d="M9 18l6-6-6-6"/>',
+  send:'<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   sparkle:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   gastos:'<path d="M4 6h16M4 12h16M4 18h10"/>',
   cartao:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
@@ -2025,6 +2036,7 @@ function asstPergunta(q){
 }
 document.addEventListener('keydown', e=>{ if(e.target && e.target.id==='asst-q' && e.key==='Enter' && !e.isComposing){ e.preventDefault(); ACT['asst-ask'](); } });
 
+const icL = (k,n=18,cor='currentColor') => svg(k, `width="${n}" height="${n}" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`);
 function vAssistente(){
   const hist=UI.assistHist||[];
   const mk=UI.month||thisMonth(), ano=mk.slice(0,4), tab=UI.assistTab||'visao';
@@ -2032,10 +2044,10 @@ function vAssistente(){
   const cards=S.config.cartoes||['Nubank'];
   const bolhaUser = q => `<div style="align-self:flex-end;max-width:85%;background:var(--accent);color:var(--accent-ink);padding:9px 14px;border-radius:16px 16px 4px 16px;font-size:.92rem">${esc(q)}</div>`;
   const bolhaBot = html => `<div style="align-self:flex-start;max-width:95%;background:var(--surface-2);padding:11px 14px;border-radius:16px 16px 16px 4px;font-size:.92rem;line-height:1.5">${html}</div>`;
-  const nav = `<div class="actions" style="align-items:center"><button class="btn sm ghost" data-act="asst-mes" data-d="-1" aria-label="Mês anterior">‹</button><span style="font-weight:600;min-width:150px;text-align:center">${esc(mLabel(mk))}</span><button class="btn sm ghost" data-act="asst-mes" data-d="1" aria-label="Próximo mês">›</button>${mk!==thisMonth()?'<button class="btn sm" data-act="asst-mes" data-d="0">Mês atual</button>':''}</div>`;
-  let h = head('Ajuda','Assistente financeiro','Respostas e números calculados só com os dados deste app, no seu dispositivo.', nav);
-  const TABS=[['visao','Visão geral'],['gastos','Gastos'],['cartao','Cartão'],['rendimentos','Rendimentos']];
-  h += `<div class="chips" style="margin-bottom:14px">${TABS.map(([k,n])=>`<button class="chip" data-act="asst-tab" data-t="${k}" aria-pressed="${tab===k}">${n}</button>`).join('')}</div>`;
+  const nav = `<div style="display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 8px;box-shadow:var(--shadow)"><button class="btn sm ghost" data-act="asst-mes" data-d="-1" aria-label="Mês anterior">${icL('chevLeft',16)}</button><span style="display:flex;align-items:center;gap:6px;font-weight:600;min-width:150px;justify-content:center">${icL('calendar',16)}${esc(mLabel(mk))}${icL('chevDown',14)}</span><button class="btn sm ghost" data-act="asst-mes" data-d="1" aria-label="Próximo mês">${icL('chevRight',16)}</button>${mk!==thisMonth()?'<button class="btn sm" data-act="asst-mes" data-d="0">Mês atual</button>':''}</div>`;
+  let h = `<div style="display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);margin:-4px 0 6px">${icL('home',16)}<span>‹ Início</span></div>` + head('Ajuda','Assistente financeiro','Respostas e números calculados só com os dados deste app, no seu dispositivo.', nav);
+  const TABS=[['visao','Visão geral','grid'],['gastos','Gastos','pie'],['cartao','Cartão','cartao'],['rendimentos','Rendimentos','rend']];
+  h += `<div class="chips" style="margin-bottom:14px;gap:8px">${TABS.map(([k,n,ic])=>`<button class="chip" data-act="asst-tab" data-t="${k}" aria-pressed="${tab===k}" style="display:inline-flex;align-items:center;gap:8px;padding:9px 16px">${icL(ic,16)}${n}</button>`).join('')}</div>`;
   const card = (lbl,val,q,ft) => `<button class="card stat" data-act="asst" data-q="${esc(q)}" style="text-align:left;cursor:pointer;width:100%"><div class="lbl">${esc(lbl)}</div><div class="val sm ${val<0?'neg':''}">${fmt(val)}</div><div class="ft">${esc(ft)}</div></button>`;
   const seis = [-5,-4,-3,-2,-1,0].map(n=>addMonth(mk,n));
   const hist6 = seis.map(m=>{ const t=orcTotals(orcOf(m)); return {m, renda:t.renda, desp:t.desp, cartao:faturaOf(m)}; });
@@ -2052,14 +2064,14 @@ function vAssistente(){
     const dica = (prevDesp>0 && tt.desp>0)
       ? (()=>{ const d=(tt.desp-prevDesp)/prevDesp*100; return d<0 ? `Você gastou ${Math.abs(d).toFixed(0)}% menos até agora em ${mLabel(mk).split(' ')[0].toLowerCase()} em comparação ao mês passado.` : d>0 ? `Você gastou ${d.toFixed(0)}% a mais até agora em comparação ao mês passado.` : 'Seus gastos estão iguais ao mês passado até agora.'; })()
       : 'Lance os gastos do mês para receber comparações com o mês passado.';
-    const iconCard = (ic,lbl,val,q,ft) => `<button class="card stat" data-act="asst" data-q="${esc(q)}" style="text-align:left;cursor:pointer;display:flex;gap:12px;align-items:center;width:100%"><span style="width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0">${svg(ic,'width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"')}</span><span style="flex:1;min-width:0"><span class="lbl" style="display:block">${esc(lbl)}</span><span class="val sm" style="display:block">${oc(val)}</span><span class="ft" style="display:block">${esc(ft)}</span></span><span class="muted" style="font-size:1.2rem">›</span></button>`;
+    const iconCard = (ic,lbl,val,q,ft) => `<button class="card stat" data-act="asst" data-q="${esc(q)}" style="text-align:left;cursor:pointer;display:flex;gap:12px;align-items:center;width:100%"><span style="width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0">${icL(ic,22)}</span><span style="flex:1;min-width:0"><span class="lbl" style="display:block">${esc(lbl)}</span><span class="val sm" style="display:block">${oc(val)}</span><span class="ft" style="display:block">${esc(ft)}</span></span><span class="muted" style="font-size:1.2rem">›</span></button>`;
     left = `<div class="card stat hero" style="padding:20px">
         <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
-          <div><div class="lbl">Saldo disponível no mês</div><div class="val" style="font-size:2.1rem">${oc(sal)}</div><button class="btn sm" data-act="asst-oculto" style="margin-top:6px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.25)">${UI.assistOculto?'Mostrar valores':'Ocultar valores'}</button></div>
-          <div style="min-width:160px"><div class="lbl">Receitas</div><div class="val sm">${oc(tt.renda)}</div><div class="lbl" style="margin-top:10px">Despesas</div><div class="val sm">${oc(tt.desp)}</div></div>
+          <div><div class="lbl" style="display:flex;align-items:center;gap:8px">${icL('eye',16)}Saldo disponível no mês</div><div class="val" style="font-size:2.1rem">${oc(sal)}</div><button class="btn sm" data-act="asst-oculto" style="margin-top:6px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.25)">${UI.assistOculto?'Mostrar valores':'Ocultar valores'}</button></div>
+          <div style="min-width:170px;padding-left:16px;border-left:1px solid rgba(255,255,255,.15)"><div class="lbl" style="display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block"></i>Receitas</div><div class="val sm">${oc(tt.renda)}</div><div class="lbl" style="margin-top:12px;display:flex;align-items:center;gap:8px"><i style="width:8px;height:8px;border-radius:50%;background:var(--c5);display:inline-block"></i>Despesas</div><div class="val sm">${oc(tt.desp)}</div></div>
         </div>
         <div class="bar" style="margin-top:14px"><i style="width:${pctRenda}%;background:var(--gold)"></i></div>
-        <div class="ft">${(tt.renda?tt.desp/tt.renda*100:0).toLocaleString('pt-BR',{maximumFractionDigits:1})}% da renda comprometida</div>
+        <div class="ft" style="display:flex;align-items:center;gap:6px">${(tt.renda?tt.desp/tt.renda*100:0).toLocaleString('pt-BR',{maximumFractionDigits:1})}% da renda comprometida ${icL('info',14)}</div>
       </div>
       <div class="grid g2" style="gap:12px;margin-top:12px">
         ${iconCard('gastos','Gastos do mês',tt.desp,'Quanto gastei este mês?','Despesas totais')}
@@ -2069,11 +2081,11 @@ function vAssistente(){
       </div>
       <div class="card section" style="margin-top:12px">
         <div class="card-h"><div><h2>Renda x gastos</h2><p>${UI.assistEscala==='mes'?'Últimos 6 meses':'No ano até o mês escolhido'}</p></div>
-          <div class="chips" style="margin:0"><button class="chip" data-act="asst-escala" data-e="ano" aria-pressed="${UI.assistEscala!=='mes'}">Ano</button><button class="chip" data-act="asst-escala" data-e="mes" aria-pressed="${UI.assistEscala==='mes'}">6 meses</button></div></div>
+          <div style="display:flex;gap:8px;align-items:center"><div class="chips" style="margin:0"><button class="chip" data-act="asst-escala" data-e="ano" aria-pressed="${UI.assistEscala!=='mes'}">Ano</button><button class="chip" data-act="asst-escala" data-e="mes" aria-pressed="${UI.assistEscala==='mes'}">6 meses</button></div><button class="btn sm ghost" aria-label="Expandir">${icL('expand',16)}</button></div></div>
         ${barChart({labels:serieDados.map(x=>mShort(x.m)), series:[{name:'Renda',color:'var(--accent)',values:serieDados.map(x=>x.renda)},{name:'Gastos',color:'var(--c2)',values:serieDados.map(x=>x.desp)}], h:200})}${legend([{name:'Renda',color:'var(--accent)'},{name:'Gastos',color:'var(--c2)'}])}
       </div>
       <div class="card section" style="margin-top:12px">
-        <div class="card-h"><div><h2>Maiores categorias</h2><p>${esc(asstLbl(mk))}</p></div><button class="btn sm ghost" data-act="asst-tab" data-t="gastos">Ver todas ›</button></div>
+        <div class="card-h"><div style="display:flex;gap:10px;align-items:center">${icL('pie',20)}<div><h2>Maiores categorias</h2><p>${esc(asstLbl(mk))}</p></div></div><button class="btn sm ghost" data-act="asst-tab" data-t="gastos" style="display:flex;align-items:center;gap:4px">Ver todas ${icL('chevRight',14)}</button></div>
         ${topCat.length?barras(topCat):'<p class="muted" style="margin:0">Nenhum gasto registrado neste mês.</p>'}
       </div>`;
     window.__assistDica = dica;
@@ -2110,15 +2122,15 @@ function vAssistente(){
         <p class="muted" style="margin:0;font-size:.85rem">Conversa neste dispositivo. Seus dados não saem do app.</p>
         <div id="asst-chat" style="display:flex;flex-direction:column;gap:12px;min-height:220px;max-height:44vh;overflow:auto;padding-right:4px">${conversa}</div>
         <div class="chips" style="margin:0">${ASST_SUG.map(x=>`<button class="chip" data-act="asst" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-        <div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 12px">
-          <input id="asst-q" type="text" autocomplete="off" placeholder="Ex.: quanto gastei com uber em agosto?" style="flex:1;min-width:0;border:0;background:transparent;font-size:.95rem;outline:none;color:inherit">
-          <button class="btn pri sm" data-act="asst-ask" aria-label="Enviar">Enviar</button>
+        <div style="display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:6px 6px 6px 14px">
+          ${icL('sparkle',18,'var(--accent)')}<input id="asst-q" type="text" autocomplete="off" placeholder="Ex.: quanto gastei com uber em agosto?" style="flex:1;min-width:0;border:0;background:transparent;font-size:.95rem;outline:none;color:inherit">
+          <button class="btn pri" data-act="asst-ask" aria-label="Enviar" style="width:40px;height:40px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center">${icL('send',18,'var(--accent-ink)')}</button>
         </div>
-        ${hist.length?`<div><button class="btn sm ghost" data-act="asst-clear">Limpar conversa</button></div>`:''}
+        ${hist.length?`<div><button class="btn sm ghost" data-act="asst-clear" style="display:flex;align-items:center;gap:6px">${icL('sparkle',14)}Limpar conversa</button></div>`:''}
       </div>
       <div class="card" style="display:flex;gap:12px;align-items:center;padding:16px;background:var(--accent-soft);border-color:transparent">
-        <span style="width:40px;height:40px;border-radius:12px;background:var(--surface);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">${I.sparkle}</svg></span>
-        <div><b>Dica do assistente</b><div class="muted" style="font-size:.9rem;margin-top:2px">${esc(dicaTxt)}</div></div>
+        <span style="width:44px;height:44px;border-radius:14px;background:var(--surface);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0">${icL('bulb',22)}</span>
+        <div style="flex:1"><b>Dica do assistente</b><div class="muted" style="font-size:.9rem;margin-top:2px">${esc(dicaTxt)}</div></div><span class="muted">${icL('chevRight',18)}</span>
       </div>
     </div></div>`;
   return h;
