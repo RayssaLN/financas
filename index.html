@@ -2026,39 +2026,69 @@ function asstPergunta(q){
 document.addEventListener('keydown', e=>{ if(e.target && e.target.id==='asst-q' && e.key==='Enter' && !e.isComposing){ e.preventDefault(); ACT['asst-ask'](); } });
 function vAssistente(){
   const hist=UI.assistHist||[];
-  const mk=UI.month||thisMonth(), ano=mk.slice(0,4);
+  const mk=UI.month||thisMonth(), ano=mk.slice(0,4), tab=UI.assistTab||'visao';
   const tt=orcTotals(orcOf(mk)), cart=faturaOf(mk), rend=asstRendAno(ano), sal=saldoConta(mk);
+  const cards=S.config.cartoes||['Nubank'];
   const bolhaUser = q => `<div style="align-self:flex-end;max-width:85%;background:var(--accent);color:var(--accent-ink);padding:9px 14px;border-radius:16px 16px 4px 16px;font-size:.92rem">${esc(q)}</div>`;
   const bolhaBot = html => `<div style="align-self:flex-start;max-width:95%;background:var(--surface-2);padding:11px 14px;border-radius:16px 16px 16px 4px;font-size:.92rem;line-height:1.5">${html}</div>`;
   const nav = `<div class="actions" style="align-items:center"><button class="btn sm ghost" data-act="asst-mes" data-d="-1" aria-label="Mês anterior">‹</button><span style="font-weight:600;min-width:150px;text-align:center">${esc(mLabel(mk))}</span><button class="btn sm ghost" data-act="asst-mes" data-d="1" aria-label="Próximo mês">›</button>${mk!==thisMonth()?'<button class="btn sm" data-act="asst-mes" data-d="0">Mês atual</button>':''}</div>`;
-  let h = head('Ajuda','Assistente financeiro','Respostas calculadas só com os dados deste app, no seu dispositivo.', nav);
+  let h = head('Ajuda','Assistente financeiro','Respostas e números calculados só com os dados deste app, no seu dispositivo.', nav);
+  const TABS=[['visao','Visão geral'],['gastos','Gastos'],['cartao','Cartão'],['rendimentos','Rendimentos']];
+  h += `<div class="chips" style="margin-bottom:14px">${TABS.map(([k,n])=>`<button class="chip" data-act="asst-tab" data-t="${k}" aria-pressed="${tab===k}">${n}</button>`).join('')}</div>`;
   const card = (lbl,val,q,ft) => `<button class="card stat" data-act="asst" data-q="${esc(q)}" style="text-align:left;cursor:pointer;width:100%"><div class="lbl">${esc(lbl)}</div><div class="val sm ${val<0?'neg':''}">${fmt(val)}</div><div class="ft">${esc(ft)}</div></button>`;
-  const boas = `<div style="display:flex;gap:10px;align-items:flex-start"><div style="width:32px;height:32px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${I.sparkle}</svg></div><div style="font-size:.92rem;line-height:1.5">Oi! Pergunte sobre gastos, saldo, rendimentos ou cartão. Pode escrever do seu jeito, com mês ou sem mês.</div></div>`;
-  const conversa = hist.length ? hist.map(x=>bolhaUser(x.q)+bolhaBot(x.html)).join('') : boas;
-  h += `<div class="grid g2" style="align-items:start;gap:16px">
-    <div class="stack">
-      <div class="card stat hero"><div class="lbl">Saldo em conta ${esc(asstLbl(mk))}</div><div class="val ${sal<0?'neg':''}">${fmt(sal)}</div><div class="ft">Renda ${fmt(tt.renda)} menos gastos ${fmt(tt.desp)}</div></div>
-      <div class="grid g2" style="gap:12px">
-        ${card('Gastos do mês', tt.desp, 'Quanto gastei este mês?', 'Maiores categorias')}
+  const seis = [-5,-4,-3,-2,-1,0].map(n=>addMonth(mk,n));
+  const hist6 = seis.map(m=>{ const t=orcTotals(orcOf(m)); return {m, renda:t.renda, desp:t.desp, cartao:faturaOf(m)}; });
+  const barras = (itens) => itens.map(x=>`<div class="row" style="padding:7px 0;display:block"><div style="display:flex;justify-content:space-between;gap:8px;font-size:.9rem"><span>${esc(x.n)}</span><b>${fmt(x.v)}</b></div><div class="bar" style="margin-top:6px"><i style="width:${Math.max(2,Math.min(100,x.pct))}%;background:${x.c||'var(--accent)'}"></i></div></div>`).join('');
+  let left = '';
+  if(tab==='visao'){
+    const topCat = Object.entries(tt.byCat).filter(([,b])=>b.real>0).sort((a,b)=>b[1].real-a[1].real).slice(0,5)
+      .map(([k,b])=>({n:(CATS.find(c=>c.k===k)||{n:k}).n, v:b.real, pct:tt.desp?b.real/tt.desp*100:0, c:(CATS.find(c=>c.k===k)||{}).c}));
+    left = `<div class="card stat hero"><div class="lbl">Saldo em conta ${esc(asstLbl(mk))}</div><div class="val ${sal<0?'neg':''}">${fmt(sal)}</div><div class="ft">Renda ${fmt(tt.renda)} menos gastos ${fmt(tt.desp)}</div></div>
+      <div class="grid g2" style="gap:12px;margin-top:12px">
+        ${card('Gastos do mês', tt.desp, 'Quanto gastei este mês?', 'Maiores categorias abaixo')}
         ${card('Lançado no cartão', cart, 'Quanto tenho lançado no cartão este mês?', 'Compras do mês')}
-      </div>
-      <div class="grid g2" style="gap:12px">
         ${card('Caixinhas em '+ano, rend.cx, 'Quanto rendeu em caixinhas este ano?', 'Reserva e caixinhas')}
         ${card('Proventos em '+ano, rend.pv, 'Quanto rendeu em proventos este ano?', 'Dividendos, JCP e FIIs')}
       </div>
-    </div>
-    <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:16px">
+      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Renda x gastos</h2><p>Últimos 6 meses</p></div></div>
+        ${barChart({labels:hist6.map(x=>mShort(x.m)), series:[{name:'Renda',color:'var(--accent)',values:hist6.map(x=>x.renda)},{name:'Gastos',color:'var(--c2)',values:hist6.map(x=>x.desp)}], h:200})}${legend([{name:'Renda',color:'var(--accent)'},{name:'Gastos',color:'var(--c2)'}])}</div>
+      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Maiores categorias</h2><p>${esc(asstLbl(mk))}</p></div></div>${topCat.length?barras(topCat):'<p class="muted" style="margin:0">Nenhum gasto registrado neste mês.</p>'}</div>`;
+  } else if(tab==='gastos'){
+    const o=orcOf(mk)||{};
+    const cats = CATS.map(c=>({c:c.c, n:c.n, real:(tt.byCat[c.k]||{}).real||0, prev:(tt.byCat[c.k]||{}).prev||0})).filter(x=>x.real||x.prev);
+    const lanc = [...(o.avulsos||[]).map(a=>({d:a.desc, v:+a.valor||0, data:a.data})), ...((S.cartao[mk]||{}).compras||[]).map(c=>({d:c.desc, v:+c.valor||0, data:c.data, cartao:c.cartao}))]
+      .sort((a,b)=>b.v-a.v).slice(0,8);
+    left = `<div class="card stat hero"><div class="lbl">Gastos ${esc(asstLbl(mk))}</div><div class="val">${fmt(tt.desp)}</div><div class="ft">Previsto ${fmt(tt.despPrev)}</div></div>
+      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Por categoria</h2><p>Gasto real em relação ao previsto</p></div></div>
+        ${cats.length?cats.map(x=>`<div class="row" style="padding:7px 0;display:block"><div style="display:flex;justify-content:space-between;gap:8px;font-size:.9rem"><span>${esc(x.n)}</span><span><b>${fmt(x.real)}</b>${x.prev?` <span class="muted">de ${fmt(x.prev)}</span>`:''}</span></div><div class="bar" style="margin-top:6px"><i style="width:${x.prev?Math.min(100,x.real/x.prev*100):(x.real?100:0)}%;background:${x.real>x.prev&&x.prev?'var(--bad)':(x.c||'var(--accent)')}"></i></div></div>`).join(''):'<p class="muted" style="margin:0">Nenhum gasto neste mês.</p>'}</div>
+      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Maiores lançamentos</h2><p>Avulsos e compras do cartão</p></div></div>${lanc.length?`<div class="rows">${lanc.map(x=>`<div class="row" style="padding:7px 0"><div class="grow"><div class="t">${esc(x.d)}</div><div class="s">${esc(x.data||'')}${x.cartao?' · '+esc(x.cartao):''}</div></div><span class="v">${fmt(x.v)}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Nenhum lançamento.</p>'}</div>`;
+  } else if(tab==='cartao'){
+    const porCard = cards.map(cn=>({cn, v:faturaOf(mk,cn), n:(((S.cartao[mk]||{}).compras)||[]).filter(c=>c.cartao===cn).length}));
+    const parc = ((S.cartao[mk]||{}).compras||[]).filter(c=>c.parcela).slice(0,8);
+    left = `<div class="grid g2" style="gap:12px">${porCard.map(x=>`<button class="card stat" data-act="asst" data-q="Quanto tenho lançado no cartão ${esc(x.cn)} este mês?" style="text-align:left;cursor:pointer"><div class="lbl">${esc(x.cn)}</div><div class="val sm">${fmt(x.v)}</div><div class="ft">${x.n} compra${x.n===1?'':'s'} em ${esc(mShort(mk))}</div></button>`).join('')}</div>
+      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Compras parceladas</h2><p>Parcelas que caem neste mês</p></div></div>${parc.length?`<div class="rows">${parc.map(c=>`<div class="row" style="padding:7px 0"><div class="grow"><div class="t">${esc(c.desc)}</div><div class="s">${esc(c.cartao)} · ${esc(c.parcela)}</div></div><span class="v">${fmt(c.valor)}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Nenhuma parcela neste mês.</p>'}</div>
+      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Cartão nos últimos 6 meses</h2></div></div>${barChart({labels:hist6.map(x=>mShort(x.m)), series:[{name:'Cartão',color:'var(--c7)',values:hist6.map(x=>x.cartao)}], h:180})}</div>`;
+  } else {
+    const F=rendFontes(); const meses=Array.from({length:12},(_,i)=>ano+'-'+String(i+1).padStart(2,'0')).filter(m=>m<=thisMonth());
+    const cx=meses.map(m=>r2(Object.entries(F[m]||{}).filter(([k])=>k!=='Investimentos'&&!k.startsWith('Proventos')).reduce((s,[,v])=>s+v,0)));
+    const pv=meses.map(m=>r2(Object.entries(F[m]||{}).filter(([k])=>k.startsWith('Proventos')).reduce((s,[,v])=>s+v,0)));
+    left = `<div class="grid g2" style="gap:12px">${card('Caixinhas em '+ano, rend.cx, 'Quanto rendeu em caixinhas este ano?', 'Reserva, caixinhas e cartão')}${card('Proventos em '+ano, rend.pv, 'Quanto rendeu em proventos este ano?', 'Dividendos, JCP e FIIs')}</div>
+      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Rendimento por mês em ${esc(ano)}</h2><p>Só o que caiu na conta, sem variação de investimentos</p></div></div>
+        ${meses.length?barChart({labels:meses.map(m=>mShort(m)), series:[{name:'Caixinhas',color:'var(--accent)',values:cx},{name:'Proventos',color:'var(--gold)',values:pv}], h:220, stacked:true})+legend([{name:'Caixinhas',color:'var(--accent)'},{name:'Proventos',color:'var(--gold)'}]):'<p class="muted" style="margin:0">Sem dados neste ano.</p>'}</div>`;
+  }
+  const conversa = hist.length ? hist.map(x=>bolhaUser(x.q)+bolhaBot(x.html)).join('') : `<div style="display:flex;gap:10px;align-items:flex-start"><div style="width:32px;height:32px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${I.sparkle}</svg></div><div style="font-size:.92rem;line-height:1.5">Oi! Pergunte sobre gastos, saldo, rendimentos ou cartão. Pode escrever do seu jeito, com mês ou sem mês.</div></div>`;
+  h += `<div class="grid g2" style="align-items:start;gap:16px"><div class="stack">${left}</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:16px;position:sticky;top:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Pergunte ao Assistente</b><span class="pill good">Modo local</span></div>
       <p class="muted" style="margin:0;font-size:.85rem">Conversa neste dispositivo. Seus dados não saem do app.</p>
-      <div id="asst-chat" style="display:flex;flex-direction:column;gap:12px;min-height:240px;max-height:52vh;overflow:auto;padding-right:4px">${conversa}</div>
+      <div id="asst-chat" style="display:flex;flex-direction:column;gap:12px;min-height:240px;max-height:48vh;overflow:auto;padding-right:4px">${conversa}</div>
       <div class="chips" style="margin:0">${ASST_SUG.map(x=>`<button class="chip" data-act="asst" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 12px">
         <input id="asst-q" type="text" autocomplete="off" placeholder="Ex.: quanto gastei com uber em agosto?" style="flex:1;min-width:0;border:0;background:transparent;font-size:.95rem;outline:none;color:inherit">
         <button class="btn pri sm" data-act="asst-ask">Enviar</button>
       </div>
       ${hist.length?`<div><button class="btn sm ghost" data-act="asst-clear">Limpar conversa</button></div>`:''}
-    </div>
-  </div>`;
+    </div></div>`;
   return h;
 }
 function vRend(){
@@ -2664,6 +2694,7 @@ const ACT = {
   'asst'(d){ asstPergunta(d.q||''); },
   'asst-ask'(){ const el=document.getElementById('asst-q'); asstPergunta(el?el.value:''); },
   'asst-clear'(){ UI.assistHist=[]; render(); },
+  'asst-tab'(d){ UI.assistTab=d.t||'visao'; render(); },
   'asst-mes'(d){ const n=+d.d; UI.month = n===0 ? thisMonth() : addMonth(UI.month||thisMonth(), n); render(); },
   'novo-item'(d){
     form({title:'Novo item em '+CAT[d.cat||'gerais'].n, fields:[
