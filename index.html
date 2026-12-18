@@ -2042,18 +2042,41 @@ function vAssistente(){
   const barras = (itens) => itens.map(x=>`<div class="row" style="padding:7px 0;display:block"><div style="display:flex;justify-content:space-between;gap:8px;font-size:.9rem"><span>${esc(x.n)}</span><b>${fmt(x.v)}</b></div><div class="bar" style="margin-top:6px"><i style="width:${Math.max(2,Math.min(100,x.pct))}%;background:${x.c||'var(--accent)'}"></i></div></div>`).join('');
   let left = '';
   if(tab==='visao'){
-    const topCat = Object.entries(tt.byCat).filter(([,b])=>b.real>0).sort((a,b)=>b[1].real-a[1].real).slice(0,5)
+    const oc = v => UI.assistOculto ? 'R$ ••••' : fmt(v);
+    const pctRenda = tt.renda ? Math.min(100, tt.desp/tt.renda*100) : 0;
+    const topCat = Object.entries(tt.byCat).filter(([,b])=>b.real>0).sort((a,b)=>b[1].real-a[1].real).slice(0,3)
       .map(([k,b])=>({n:(CATS.find(c=>c.k===k)||{n:k}).n, v:b.real, pct:tt.desp?b.real/tt.desp*100:0, c:(CATS.find(c=>c.k===k)||{}).c}));
-    left = `<div class="card stat hero"><div class="lbl">Saldo em conta ${esc(asstLbl(mk))}</div><div class="val ${sal<0?'neg':''}">${fmt(sal)}</div><div class="ft">Renda ${fmt(tt.renda)} menos gastos ${fmt(tt.desp)}</div></div>
-      <div class="grid g2" style="gap:12px;margin-top:12px">
-        ${card('Gastos do mês', tt.desp, 'Quanto gastei este mês?', 'Maiores categorias abaixo')}
-        ${card('Lançado no cartão', cart, 'Quanto tenho lançado no cartão este mês?', 'Compras do mês')}
-        ${card('Caixinhas em '+ano, rend.cx, 'Quanto rendeu em caixinhas este ano?', 'Reserva e caixinhas')}
-        ${card('Proventos em '+ano, rend.pv, 'Quanto rendeu em proventos este ano?', 'Dividendos, JCP e FIIs')}
+    const ano2 = UI.assistEscala==='mes' ? seis : Array.from({length:+mk.slice(5)},(_,i)=>ano+'-'+String(i+1).padStart(2,'0'));
+    const serieDados = ano2.map(m=>{ const t=orcTotals(orcOf(m)); return {m, renda:t.renda, desp:t.desp}; });
+    const prevDesp = orcTotals(orcOf(addMonth(mk,-1))).desp;
+    const dica = (prevDesp>0 && tt.desp>0)
+      ? (()=>{ const d=(tt.desp-prevDesp)/prevDesp*100; return d<0 ? `Você gastou ${Math.abs(d).toFixed(0)}% menos até agora em ${mLabel(mk).split(' ')[0].toLowerCase()} em comparação ao mês passado.` : d>0 ? `Você gastou ${d.toFixed(0)}% a mais até agora em comparação ao mês passado.` : 'Seus gastos estão iguais ao mês passado até agora.'; })()
+      : 'Lance os gastos do mês para receber comparações com o mês passado.';
+    const iconCard = (ic,lbl,val,q,ft) => `<button class="card stat" data-act="asst" data-q="${esc(q)}" style="text-align:left;cursor:pointer;display:flex;gap:12px;align-items:center;width:100%"><span style="width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0">${svg(ic,'width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"')}</span><span style="flex:1;min-width:0"><span class="lbl" style="display:block">${esc(lbl)}</span><span class="val sm" style="display:block">${oc(val)}</span><span class="ft" style="display:block">${esc(ft)}</span></span><span class="muted" style="font-size:1.2rem">›</span></button>`;
+    left = `<div class="card stat hero" style="padding:20px">
+        <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
+          <div><div class="lbl">Saldo disponível no mês</div><div class="val" style="font-size:2.1rem">${oc(sal)}</div><button class="btn sm" data-act="asst-oculto" style="margin-top:6px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.25)">${UI.assistOculto?'Mostrar valores':'Ocultar valores'}</button></div>
+          <div style="min-width:160px"><div class="lbl">Receitas</div><div class="val sm">${oc(tt.renda)}</div><div class="lbl" style="margin-top:10px">Despesas</div><div class="val sm">${oc(tt.desp)}</div></div>
+        </div>
+        <div class="bar" style="margin-top:14px"><i style="width:${pctRenda}%;background:var(--gold)"></i></div>
+        <div class="ft">${(tt.renda?tt.desp/tt.renda*100:0).toLocaleString('pt-BR',{maximumFractionDigits:1})}% da renda comprometida</div>
       </div>
-      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Renda x gastos</h2><p>Últimos 6 meses</p></div></div>
-        ${barChart({labels:hist6.map(x=>mShort(x.m)), series:[{name:'Renda',color:'var(--accent)',values:hist6.map(x=>x.renda)},{name:'Gastos',color:'var(--c2)',values:hist6.map(x=>x.desp)}], h:200})}${legend([{name:'Renda',color:'var(--accent)'},{name:'Gastos',color:'var(--c2)'}])}</div>
-      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Maiores categorias</h2><p>${esc(asstLbl(mk))}</p></div></div>${topCat.length?barras(topCat):'<p class="muted" style="margin:0">Nenhum gasto registrado neste mês.</p>'}</div>`;
+      <div class="grid g2" style="gap:12px;margin-top:12px">
+        ${iconCard('gastos','Gastos do mês',tt.desp,'Quanto gastei este mês?','Despesas totais')}
+        ${iconCard('cartao','Cartão de crédito',cart,'Quanto tenho lançado no cartão este mês?','Lançamentos do mês')}
+        ${iconCard('cx','Caixinhas em '+ano,rend.cx,'Quanto rendeu em caixinhas este ano?','Reserva e caixinhas')}
+        ${iconCard('rend','Proventos em '+ano,rend.pv,'Quanto rendeu em proventos este ano?','Dividendos, JCP e FIIs')}
+      </div>
+      <div class="card section" style="margin-top:12px">
+        <div class="card-h"><div><h2>Renda x gastos</h2><p>${UI.assistEscala==='mes'?'Últimos 6 meses':'No ano até o mês escolhido'}</p></div>
+          <div class="chips" style="margin:0"><button class="chip" data-act="asst-escala" data-e="ano" aria-pressed="${UI.assistEscala!=='mes'}">Ano</button><button class="chip" data-act="asst-escala" data-e="mes" aria-pressed="${UI.assistEscala==='mes'}">6 meses</button></div></div>
+        ${barChart({labels:serieDados.map(x=>mShort(x.m)), series:[{name:'Renda',color:'var(--accent)',values:serieDados.map(x=>x.renda)},{name:'Gastos',color:'var(--c2)',values:serieDados.map(x=>x.desp)}], h:200})}${legend([{name:'Renda',color:'var(--accent)'},{name:'Gastos',color:'var(--c2)'}])}
+      </div>
+      <div class="card section" style="margin-top:12px">
+        <div class="card-h"><div><h2>Maiores categorias</h2><p>${esc(asstLbl(mk))}</p></div><button class="btn sm ghost" data-act="asst-tab" data-t="gastos">Ver todas ›</button></div>
+        ${topCat.length?barras(topCat):'<p class="muted" style="margin:0">Nenhum gasto registrado neste mês.</p>'}
+      </div>`;
+    window.__assistDica = dica;
   } else if(tab==='gastos'){
     const o=orcOf(mk)||{};
     const cats = CATS.map(c=>({c:c.c, n:c.n, real:(tt.byCat[c.k]||{}).real||0, prev:(tt.byCat[c.k]||{}).prev||0})).filter(x=>x.real>0);
@@ -2078,17 +2101,25 @@ function vAssistente(){
         ${meses.length?barChart({labels:meses.map(m=>mShort(m)), series:[{name:'Caixinhas',color:'var(--accent)',values:cx},{name:'Proventos',color:'var(--gold)',values:pv}], h:220, stacked:true})+legend([{name:'Caixinhas',color:'var(--accent)'},{name:'Proventos',color:'var(--gold)'}]):'<p class="muted" style="margin:0">Sem dados neste ano.</p>'}</div>`;
   }
   const conversa = hist.length ? hist.map(x=>bolhaUser(x.q)+bolhaBot(x.html)).join('') : `<div style="display:flex;gap:10px;align-items:flex-start"><div style="width:32px;height:32px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${I.sparkle}</svg></div><div style="font-size:.92rem;line-height:1.5">Oi! Pergunte sobre gastos, saldo, rendimentos ou cartão. Pode escrever do seu jeito, com mês ou sem mês.</div></div>`;
-  h += `<div class="grid g2" style="align-items:start;gap:16px"><div class="stack">${left}</div>
-    <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:16px;position:sticky;top:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Pergunte ao Assistente</b><span class="pill good">Modo local</span></div>
-      <p class="muted" style="margin:0;font-size:.85rem">Conversa neste dispositivo. Seus dados não saem do app.</p>
-      <div id="asst-chat" style="display:flex;flex-direction:column;gap:12px;min-height:240px;max-height:48vh;overflow:auto;padding-right:4px">${conversa}</div>
-      <div class="chips" style="margin:0">${ASST_SUG.map(x=>`<button class="chip" data-act="asst" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-      <div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 12px">
-        <input id="asst-q" type="text" autocomplete="off" placeholder="Ex.: quanto gastei com uber em agosto?" style="flex:1;min-width:0;border:0;background:transparent;font-size:.95rem;outline:none;color:inherit">
-        <button class="btn pri sm" data-act="asst-ask">Enviar</button>
+  const dicaTxt = window.__assistDica || '';
+  h += `<div class="grid g2" style="align-items:start;gap:16px">
+    <div class="stack">${left}</div>
+    <div class="stack">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:16px;position:sticky;top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="color:var(--accent)">${I.sparkle}</svg>Pergunte ao Assistente</b><span class="pill good">Modo local</span></div>
+        <p class="muted" style="margin:0;font-size:.85rem">Conversa neste dispositivo. Seus dados não saem do app.</p>
+        <div id="asst-chat" style="display:flex;flex-direction:column;gap:12px;min-height:220px;max-height:44vh;overflow:auto;padding-right:4px">${conversa}</div>
+        <div class="chips" style="margin:0">${ASST_SUG.map(x=>`<button class="chip" data-act="asst" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+        <div style="display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 12px">
+          <input id="asst-q" type="text" autocomplete="off" placeholder="Ex.: quanto gastei com uber em agosto?" style="flex:1;min-width:0;border:0;background:transparent;font-size:.95rem;outline:none;color:inherit">
+          <button class="btn pri sm" data-act="asst-ask" aria-label="Enviar">Enviar</button>
+        </div>
+        ${hist.length?`<div><button class="btn sm ghost" data-act="asst-clear">Limpar conversa</button></div>`:''}
       </div>
-      ${hist.length?`<div><button class="btn sm ghost" data-act="asst-clear">Limpar conversa</button></div>`:''}
+      <div class="card" style="display:flex;gap:12px;align-items:center;padding:16px;background:var(--accent-soft);border-color:transparent">
+        <span style="width:40px;height:40px;border-radius:12px;background:var(--surface);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">${I.sparkle}</svg></span>
+        <div><b>Dica do assistente</b><div class="muted" style="font-size:.9rem;margin-top:2px">${esc(dicaTxt)}</div></div>
+      </div>
     </div></div>`;
   return h;
 }
@@ -2695,6 +2726,8 @@ const ACT = {
   'asst'(d){ asstPergunta(d.q||''); },
   'asst-ask'(){ const el=document.getElementById('asst-q'); asstPergunta(el?el.value:''); },
   'asst-clear'(){ UI.assistHist=[]; render(); },
+  'asst-oculto'(){ UI.assistOculto=!UI.assistOculto; render(); },
+  'asst-escala'(d){ UI.assistEscala=d.e||'ano'; render(); },
   'asst-tab'(d){ UI.assistTab=d.t||'visao'; render(); },
   'asst-mes'(d){ const n=+d.d; UI.month = n===0 ? thisMonth() : addMonth(UI.month||thisMonth(), n); render(); },
   'novo-item'(d){
