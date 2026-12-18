@@ -713,7 +713,54 @@ tfoot td{font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
 <div id="modal-root"></div>
 <div class="chart-tip" id="tip"></div>
 
-<style id="pal-css"></style>
+<style id="pal-css">
+/* Assistente financeiro — refinamento visual, mantendo as cores dinâmicas do app */
+.assistant-redesign{--asst-radius:20px}
+.assistant-redesign .grid.g2:has(> .stack){grid-template-columns:minmax(0,1.22fr) minmax(310px,.88fr);gap:18px!important}
+.assistant-redesign .stack{gap:16px}
+.assistant-redesign .card{border-radius:20px;box-shadow:0 5px 22px color-mix(in srgb,var(--ink) 7%,transparent);padding:20px}
+.assistant-redesign .stat.hero{position:relative;overflow:hidden;padding:23px!important;border:0;background:linear-gradient(125deg,var(--accent),color-mix(in srgb,var(--accent) 58%,var(--ink)));color:var(--accent-ink);box-shadow:0 10px 25px color-mix(in srgb,var(--accent) 20%,transparent)}
+.assistant-redesign .stat.hero:after{content:"";position:absolute;width:210px;height:210px;border:1px solid color-mix(in srgb,var(--accent-ink) 12%,transparent);border-radius:50%;right:-85px;top:-105px;box-shadow:0 0 0 28px color-mix(in srgb,var(--accent-ink) 5%,transparent),0 0 0 58px color-mix(in srgb,var(--accent-ink) 4%,transparent);pointer-events:none}
+.assistant-redesign .stat.hero>div{position:relative;z-index:1}
+.assistant-redesign .stat.hero .lbl,.assistant-redesign .stat.hero .ft{color:color-mix(in srgb,var(--accent-ink) 76%,transparent)}
+.assistant-redesign .stat.hero .val{color:var(--accent-ink);font-size:clamp(2rem,3vw,2.55rem)!important;letter-spacing:-.045em}
+.assistant-redesign .stat.hero .val.sm{font-size:1.2rem!important}
+.assistant-redesign .stat.hero .bar{height:8px;background:color-mix(in srgb,var(--accent-ink) 22%,transparent);border-radius:99px;overflow:hidden}
+.assistant-redesign .stat.hero .bar i{border-radius:99px;background:var(--gold)!important}
+.assistant-redesign .grid.g2:has(> .stack)>.stack>.grid.g2{gap:12px!important}
+.assistant-redesign .grid.g2:has(> .stack)>.stack>.grid.g2 .card.stat{min-height:104px;transition:transform .18s ease,border-color .18s ease}
+.assistant-redesign .grid.g2:has(> .stack)>.stack>.grid.g2 .card.stat:hover{transform:translateY(-2px);border-color:var(--accent)}
+.assistant-redesign .grid.g2:has(> .stack)>.stack>.card.section{padding:20px}
+.assistant-redesign .card-h{margin-bottom:16px}
+.assistant-redesign .card-h h2{font-size:1.02rem}
+.assistant-redesign #asst-chat{min-height:250px!important;max-height:48vh!important;padding:12px 8px 12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.assistant-redesign #asst-q{font:inherit}
+.assistant-redesign #asst-q:focus{outline:none}
+.assistant-redesign .card:has(>#asst-chat){gap:14px!important}
+.assistant-redesign .card:has(>#asst-chat) .chip{border-radius:999px;padding:7px 11px;font-size:.76rem}
+.assistant-redesign .card:has(>#asst-chat)>div:has(>#asst-q){border-radius:14px!important;padding:7px 7px 7px 13px!important;background:var(--bg)}
+.assistant-redesign .card:has(>#asst-chat) .btn.pri{border-radius:12px!important;width:42px!important;height:42px!important}
+.assistant-redesign .card:has(>#asst-chat)+.card{border-radius:18px;background:var(--accent-soft);box-shadow:none}
+.assistant-redesign .card.section .bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.assistant-redesign .card.section .bar i{border-radius:99px}
+.assistant-redesign .card.section .row{padding-top:9px!important;padding-bottom:9px!important}
+.assistant-redesign .chips .chip{transition:background .15s ease,border-color .15s ease}
+@media(max-width:980px){
+ .assistant-redesign .grid.g2:has(> .stack){grid-template-columns:minmax(0,1fr)}
+ .assistant-redesign .card:has(>#asst-chat){position:static!important}
+ .assistant-redesign #asst-chat{max-height:360px!important}
+}
+@media(max-width:520px){
+ .assistant-redesign .card{padding:15px;border-radius:17px}
+ .assistant-redesign .stat.hero{padding:18px!important}
+ .assistant-redesign .stat.hero>div:first-child{gap:10px}
+ .assistant-redesign .stat.hero .val{font-size:1.85rem!important}
+ .assistant-redesign .grid.g2:has(> .stack)>.stack>.grid.g2{gap:9px!important}
+ .assistant-redesign .grid.g2:has(> .stack)>.stack>.grid.g2 .card.stat{min-height:100px;padding:13px!important}
+ .assistant-redesign .card-h{align-items:flex-start}
+}
+
+</style>
 <script>
 /* ================= paletas ================= */
 const PALETTES = {
@@ -2133,7 +2180,7 @@ function vAssistente(){
         <div style="flex:1"><b>Dica do assistente</b><div class="muted" style="font-size:.9rem;margin-top:2px">${esc(dicaTxt)}</div></div><span class="muted">${icL('chevRight',18)}</span>
       </div>
     </div></div>`;
-  return h;
+  return `<div class="assistant-redesign">${h}</div>`;
 }
 function vRend(){
   const F=rendFontes(); const anos=[...new Set(Object.keys(F).map(m=>m.slice(0,4)))].sort();
