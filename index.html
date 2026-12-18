@@ -2074,10 +2074,14 @@ function vAssistente(){
   const bolhaBot = html => `<div style="align-self:flex-start;max-width:95%;background:var(--surface-2);padding:11px 14px;border-radius:16px 16px 16px 4px;font-size:.92rem;line-height:1.5">${html}</div>`;
   const nav = `<div style="display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 8px;box-shadow:var(--shadow)"><button class="btn sm ghost" data-act="asst-mes" data-d="-1" aria-label="Mês anterior">${icL('chevLeft',16)}</button><span style="display:flex;align-items:center;gap:6px;font-weight:600;min-width:150px;justify-content:center">${icL('calendar',16)}${esc(mLabel(mk))}${icL('chevDown',14)}</span><button class="btn sm ghost" data-act="asst-mes" data-d="1" aria-label="Próximo mês">${icL('chevRight',16)}</button>${mk!==thisMonth()?'<button class="btn sm" data-act="asst-mes" data-d="0">Mês atual</button>':''}</div>`;
   let h = `<div class="ast-page">` + `<style>
-  .ast-hero{position:relative;overflow:hidden;border-radius:22px}
-  .ast-hero::before,.ast-hero::after{content:"";position:absolute;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--bg) 12%,transparent),transparent 70%);pointer-events:none}
-  .ast-hero::before{width:280px;height:280px;right:-80px;top:-100px}
-  .ast-hero::after{width:220px;height:220px;right:-30px;bottom:-120px}
+  .ast-hero{position:relative;overflow:hidden;border-radius:22px;border-color:transparent;
+    background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--bg) 4%,transparent) 0 1px,transparent 1px 28px),radial-gradient(120% 100% at 100% 0%,color-mix(in srgb,var(--accent) 55%,transparent),transparent 60%),radial-gradient(80% 90% at 0% 100%,color-mix(in srgb,var(--gold) 28%,transparent),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--ink) 92%,var(--accent)),var(--ink));
+    box-shadow:0 24px 48px -24px color-mix(in srgb,var(--accent) 70%,transparent),inset 0 1px 0 color-mix(in srgb,var(--bg) 16%,transparent)}
+  .ast-hero::before{content:"";position:absolute;width:340px;height:340px;right:-110px;top:-150px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 85%,transparent),transparent 65%);filter:blur(6px);opacity:.75;pointer-events:none;animation:astFloat 9s ease-in-out infinite}
+  .ast-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,color-mix(in srgb,var(--bg) 14%,transparent) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none;animation:astShine 7s ease-in-out infinite}
+  @keyframes astFloat{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-18px,14px) scale(1.06)}}
+  @keyframes astShine{0%{transform:translateX(-120%)}55%,100%{transform:translateX(120%)}}
+  @media (prefers-reduced-motion:reduce){.ast-hero::before,.ast-hero::after{animation:none}}
   .ast-hero>*{position:relative}
   .ast-card{border-radius:20px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(20,10,30,.06)}
   .ast-val{font-size:1.3rem;white-space:nowrap;font-weight:800;letter-spacing:-.02em}
@@ -2144,7 +2148,7 @@ function vAssistente(){
     const cats = CATS.map(c=>({c:c.c, n:c.n, real:(tt.byCat[c.k]||{}).real||0, prev:(tt.byCat[c.k]||{}).prev||0})).filter(x=>x.real>0);
     const lanc = [...(o.avulsos||[]).map(a=>({d:a.desc, v:+a.valor||0, data:a.data})), ...((S.cartao[mk]||{}).compras||[]).map(c=>({d:c.desc, v:+c.valor||0, data:c.data, cartao:c.cartao}))]
       .sort((a,b)=>b.v-a.v).slice(0,8);
-    left = `<div class="card stat hero"><div class="lbl">Gastos ${esc(asstLbl(mk))}</div><div class="val">${fmt(tt.desp)}</div><div class="ft">Previsto ${fmt(tt.despPrev)}</div></div>
+    left = `<div class="card stat hero ast-hero"><div class="lbl">Gastos ${esc(asstLbl(mk))}</div><div class="val">${fmt(tt.desp)}</div><div class="ft">Previsto ${fmt(tt.despPrev)}</div></div>
       <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Por categoria</h2><p>Quanto cada categoria pesou nos gastos do mês</p></div></div>
         ${cats.length?cats.map(x=>{ const ic = /comida|aliment/i.test(x.n)?'fork':/transp/i.test(x.n)?'carro':/fixo|moradia|conta/i.test(x.n)?'casa':'pie'; const pc=tt.desp?Math.min(100,x.real/tt.desp*100):0; return `<div style="display:flex;align-items:center;gap:12px;padding:9px 0"><span style="display:flex;flex:none">${icL(ic,20,x.c||'var(--accent)')}</span><span style="width:132px;flex:none;font-size:.95rem">${esc(x.n)}</span><span style="flex:1;height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.max(2,pc)}%;background:${x.c||'var(--accent)'};border-radius:999px"></i></span><span style="flex:none;text-align:right;font-size:.92rem;white-space:nowrap"><b>${fmt(x.real)}</b> <span class="muted">· ${pct(pc/100)}</span></span></div>`; }).join(''):'<p class="muted" style="margin:0">Nenhum gasto neste mês.</p>'}</div>
       <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Maiores lançamentos</h2><p>Avulsos e compras do cartão</p></div></div>${lanc.length?`<div class="rows">${lanc.map(x=>`<div class="row" style="padding:7px 0"><div class="grow"><div class="t">${esc(x.d)}</div><div class="s">${esc(x.data||'')}${x.cartao?' · '+esc(x.cartao):''}</div></div><span class="v">${fmt(x.v)}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Nenhum lançamento.</p>'}</div>`;
@@ -2167,7 +2171,7 @@ function vAssistente(){
   h += `<div class="grid g2" style="align-items:start;gap:16px">
     <div class="stack">${left}</div>
     <div class="stack">
-      <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:16px;position:sticky;top:12px">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;padding:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="display:flex;align-items:center;gap:10px;font-size:1.05rem"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="color:var(--accent)">${I.sparkle}</svg>Pergunte ao Assistente</b><span class="pill" style="background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;gap:6px">Modo local</span></div>
         <p class="muted" style="margin:0;font-size:.85rem">Conversa neste dispositivo. Seus dados não saem do app.</p>
         <div id="asst-chat" style="display:flex;flex-direction:column;gap:12px;min-height:220px;max-height:44vh;overflow:auto;padding-right:4px">${conversa}</div>
