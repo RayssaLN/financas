@@ -1893,7 +1893,12 @@ function vInvest(){
   <p class="note">Clique no nome de um investimento para ver os ativos e as compras. Para registrar quanto rendeu, use "Atualizar saldo" com o valor da corretora: o app calcula o rendimento pela diferença.</p></div>`;
   const posAt=[]; inv.forEach(p=>posicaoDe(p).forEach(x=>posAt.push({ativo:x.ativo,pote:p.nome,q:x.q,pm:x.pm,custo:x.q*x.pm})));
   posAt.sort((a,b)=>b.custo-a.custo);
-  if(posAt.length) h += `<div class="card section"><div class="card-h"><div><h2>Posição por ativo</h2><p>Quantidade que você tem de cada ativo e o preço médio de compra</p></div></div><div class="tbl-wrap"><table><thead><tr><th>Ativo</th><th>Onde</th><th class="r">Quantidade</th><th class="r">Preço médio</th><th class="r">Custo</th></tr></thead><tbody>${posAt.map(x=>`<tr><td><b>${esc(x.ativo)}</b></td><td class="muted">${esc(x.pote)}</td><td class="r">${fmtQ(x.q)}</td><td class="r">${fmt(x.pm)}</td><td class="r">${fmt(x.custo)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const dolar = (COT.USD||{}).preco||0;
+  const cotTs = Math.max(0,...Object.values(COT).map(c=>c.ts||0));
+  h += `<div class="card section"><div class="card-h"><div><h2>Cotações</h2><p>${cotTs?'Atualizado às '+new Date(cotTs).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Ainda não atualizado'}</p></div><span class="actions"><button class="btn sm ghost" data-act="cotacoes">Chaves</button><button class="btn sm pri" data-act="atualizar-cotacoes">Atualizar cotações</button></span></div>
+    <div class="grid g3" style="gap:10px">${['USD','BTC','ETH'].map(k=>{ const c=COT[k]; return `<div class="stat"><div class="lbl">${k==='USD'?'Dólar':k==='BTC'?'Bitcoin':'Ethereum'}</div><div class="val sm">${c?fmt(c.preco):'—'}</div><div class="ft ${c&&c.var<0?'neg':c?'pos':''}">${c?((c.var>=0?'+':'')+brN(c.var)+'% em 24h'):'toque em Atualizar'}</div></div>`; }).join('')}</div></div>`;
+  if(posAt.length) h += `<div class="card section"><div class="card-h"><div><h2>Posição por ativo</h2><p>Quantidade, preço médio e, quando houver cotação, o valor de mercado</p></div></div><div class="tbl-wrap"><table><thead><tr><th>Ativo</th><th>Onde</th><th class="r">Quantidade</th><th class="r">Preço médio</th><th class="r">Cotação</th><th class="r">Valor de mercado</th><th class="r">Variação</th></tr></thead><tbody>${posAt.map(x=>{ const c=cotDe(x.ativo); const usd=c&&c.moeda==='USD'; const mer = c ? (usd ? (dolar? x.q*c.preco*dolar : null) : x.q*c.preco) : null;
+      return `<tr><td><b>${esc(x.ativo)}</b></td><td class="muted">${esc(x.pote)}</td><td class="r">${fmtQ(x.q)}</td><td class="r">${fmt(x.pm)}</td><td class="r">${c?(usd?'US$ '+brN(c.preco):fmt(c.preco)):'<span class="muted">—</span>'}</td><td class="r">${mer!=null?fmt(mer):'<span class="muted">—</span>'}</td><td class="r ${c&&c.var<0?'neg':c?'pos':''}">${c?((c.var>=0?'+':'')+brN(c.var)+'%'):'<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   const ms = mesesMov(inv,'aporte',8);
   const ser = inv.map(p=>({name:p.nome,color:p.cor,values:ms.map(m=>sumMonth([p],'aporte',m))}));
   h += `<div class="card section"><div class="card-h"><div><h2>Aportes por mês</h2><p>Dinheiro novo colocado em cada investimento</p></div></div>${barChart({labels:ms.map(mShort),series:ser,stacked:true})}${legend(ser)}</div>`;
@@ -2845,6 +2850,30 @@ function apagarItem(kind,id,dest){
   else if(kind==='parcela'){ save('cartaoinfo','geral',{...S.cinfo,parcelas:(S.cinfo.parcelas||[]).filter(x=>x.id!==id)}); }
   toast(dest==='saldo'?'Apagado · dinheiro voltou pro saldo':dest==='caixinha'?'Apagado · tirado da caixinha, virou gasto do mês':'Apagado · caixinha e saldo não mudaram');
 }
+/* ===== cotações ao vivo: dólar (AwesomeAPI) e cripto (CoinGecko) sem chave; ações B3 (brapi) e exterior (Finnhub) com chave gratuita em Ajustes ===== */
+let COT = (()=>{ try{ return JSON.parse(localStorage.getItem('fin.cot'))||{}; }catch(e){ return {}; } })();
+const brN = v => (+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cotDe = a => COT[String(a||'').toUpperCase().trim()];
+async function buscarCotacoes(){
+  const k = S.config.cotKeys||{}; const agora = Date.now(); const out = {}; const erros = []; const semChave = [];
+  const uniq = [...new Set(potesList('investimento').flatMap(p=>posicaoDe(p).map(x=>String(x.ativo||'').toUpperCase().trim())).filter(Boolean))];
+  try{ const j = await (await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL')).json(); const u=j.USDBRL; if(u) out.USD={nome:'Dólar', preco:+u.bid, var:+u.pctChange, ts:agora, moeda:'BRL'}; }catch(e){ erros.push('dólar'); }
+  try{ const j = await (await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=brl&include_24hr_change=true')).json();
+    if(j.bitcoin) out.BTC={nome:'Bitcoin', preco:j.bitcoin.brl, var:j.bitcoin.brl_24h_change, ts:agora, moeda:'BRL'};
+    if(j.ethereum) out.ETH={nome:'Ethereum', preco:j.ethereum.brl, var:j.ethereum.brl_24h_change, ts:agora, moeda:'BRL'}; }catch(e){ erros.push('cripto'); }
+  await Promise.all(uniq.map(async a=>{
+    if(['BTC','ETH','USD'].includes(a)) return;
+    if(ehExterior(a)){
+      if(!k.finnhub){ semChave.push(a); return; }
+      try{ const j = await (await fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(a)+'&token='+encodeURIComponent(k.finnhub))).json(); if(j.c) out[a]={nome:a, preco:+j.c, var:+j.dp, ts:agora, moeda:'USD'}; else erros.push(a); }catch(e){ erros.push(a); }
+    } else {
+      if(!k.brapi){ semChave.push(a); return; }
+      try{ const j = await (await fetch('https://brapi.dev/api/quote/'+encodeURIComponent(a)+'?token='+encodeURIComponent(k.brapi))).json(); const q=(j.results||[])[0]; if(q && q.regularMarketPrice) out[a]={nome:a, preco:+q.regularMarketPrice, var:+q.regularMarketChangePercent, ts:agora, moeda:'BRL'}; else erros.push(a); }catch(e){ erros.push(a); }
+    }
+  }));
+  COT = {...COT, ...out}; try{ localStorage.setItem('fin.cot', JSON.stringify(COT)); }catch(e){}
+  return {erros, semChave:[...new Set(semChave)]};
+}
 const ACT = {
   'asst'(d){ asstPergunta(d.q||''); },
   'asst-ask'(){ const el=document.getElementById('asst-q'); asstPergunta(el?el.value:''); },
@@ -2978,7 +3007,7 @@ const ACT = {
       <div class="sec-label" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:8px 0 6px">Aparência</div>
       <div class="stack" style="gap:8px">${linha('cores','carteira','Cores do app','Escolha a cor das telas')}${linha('menu','gastos','Personalizar menu','Nomes, ordem e telas escondidas')}</div>
       <div class="sec-label" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:14px 0 6px">Dados</div>
-      <div class="stack" style="gap:8px">${linha('importar-extrato','gastos','Importar extrato','Traga lançamentos de um extrato ou fatura')}${linha('backup','cx','Backup dos dados','Salve uma cópia de tudo')}${linha('sugestoes','estrela','Sugestões','Mande ideias para melhorar o app')}</div>
+      <div class="stack" style="gap:8px">${linha('cotacoes','carteira','Cotações','Chaves gratuitas para cotações ao vivo')}${linha('importar-extrato','gastos','Importar extrato','Traga lançamentos de um extrato ou fatura')}${linha('backup','cx','Backup dos dados','Salve uma cópia de tudo')}${linha('sugestoes','estrela','Sugestões','Mande ideias para melhorar o app')}</div>
       ${sair?`<div class="sec-label" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:14px 0 6px">Conta</div><div class="stack" style="gap:8px">${sair}</div>`:''}
       <div class="foot"><button class="btn ghost" data-close>Fechar</button></div>`); },
   'cal-nova'(){
@@ -3117,6 +3146,19 @@ const ACT = {
       </div>
       <div class="chips" style="margin-top:10px"><button class="chip" data-pal-preset="roxoclaro">Roxo claro</button><button class="chip" data-pal-preset="roxoescuro">Roxo escuro</button><button class="chip" data-pal-preset="branco">Branco</button><button class="chip" data-pal-preset="preto">Preto</button><button class="chip" data-pal-custom="1">Usar minhas cores</button></div>
       <div class="foot"><button class="btn" data-close>Fechar</button></div>`);
+  },
+  'cotacoes'(){
+    form({title:'Cotações', submit:'Salvar', fields:[
+      {name:'brapi',label:'Token brapi.dev (ações da B3)',type:'text',value:(S.config.cotKeys||{}).brapi||''},
+      {name:'finnhub',label:'API key Finnhub (ações do exterior)',type:'text',value:(S.config.cotKeys||{}).finnhub||''}],
+      onSubmit:v=>{ S.config={...S.config,cotKeys:{brapi:(v.brapi||'').trim(),finnhub:(v.finnhub||'').trim()}}; save('config','geral',S.config); toast('Chaves salvas. Agora toque em Atualizar cotações.'); }});
+  },
+  async 'atualizar-cotacoes'(){
+    toast('Buscando cotações…');
+    const r = await buscarCotacoes(); render();
+    if(r.erros.length) toast('Não consegui: '+r.erros.join(', '));
+    else if(r.semChave.length) toast('Falta a chave para: '+r.semChave.slice(0,3).join(', ')+' (Ajustes → Cotações)');
+    else toast('Cotações atualizadas');
   },
   'assin-mes'(d){
     const p=S.potes[d.pote]; const mk=d.mes||thisMonth(); const cur=(p.acomp||{})[mk]||{};
