@@ -2868,16 +2868,22 @@ async function buscarCotacoes(){
   const b3 = bruto.filter(a=>!ehExterior(a)), ext = bruto.filter(a=>ehExterior(a));
   // B3: uma requisição para até 10 ativos por vez, em sequência, para não estourar o limite da brapi
   if(b3.length && !k.brapi){ b3.forEach(a=>{ semChave.push(a); }); }
-  for(let i=0;i<b3.length && k.brapi;i+=10){
-    const grupo=b3.slice(i,i+10);
-    try{
-      const rr = await fetch('https://brapi.dev/api/quote/'+grupo.map(encodeURIComponent).join(',')+'?token='+encodeURIComponent(k.brapi));
-      const j = await rr.json().catch(()=>({}));
-      if(!rr.ok || j.error){ grupo.forEach(a=>COT_ERR[a]=(j.message||('erro '+rr.status))); }
-      else { const mapa={}; (j.results||[]).forEach(q=>{ if(q&&q.symbol) mapa[String(q.symbol).toUpperCase()]=q; });
-        grupo.forEach(a=>{ const q=mapa[a]; if(q&&q.regularMarketPrice) out[a]={nome:a, preco:+q.regularMarketPrice, var:+q.regularMarketChangePercent||0, ts:agora, moeda:'BRL'}; else COT_ERR[a]='não encontrado na brapi'; }); }
-    }catch(e){ grupo.forEach(a=>COT_ERR[a]='falha de rede'); }
-    await pausa(500);
+  // B3: uma ação por vez, com pausa e uma nova tentativa se a brapi limitar (429)
+  for(const a of b3){
+    if(!k.brapi){ semChave.push(a); continue; }
+    let feito=false;
+    for(let tent=0; tent<2 && !feito; tent++){
+      try{
+        const rr = await fetch('https://brapi.dev/api/quote/'+encodeURIComponent(a)+'?token='+encodeURIComponent(k.brapi));
+        const j = await rr.json().catch(()=>({}));
+        if(rr.status===429 && tent===0){ await pausa(4000); continue; }
+        const q=(j.results||[])[0];
+        if(rr.ok && q && q.regularMarketPrice){ out[a]={nome:a, preco:+q.regularMarketPrice, var:+q.regularMarketChangePercent||0, ts:agora, moeda:'BRL'}; }
+        else COT_ERR[a]=(j.message||j.error&&String(j.error)||('erro '+rr.status));
+        feito=true;
+      }catch(e){ if(tent===1) COT_ERR[a]='falha de rede'; }
+    }
+    await pausa(1200);
   }
   // exterior: Finnhub, um por vez
   for(const a of ext){
