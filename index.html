@@ -1907,10 +1907,11 @@ function vInvest(){
   const totMer = sum(vistosArr,x=>x.mer);
   const mediaDia = totMer ? sum(vistosArr,x=>x.v*x.mer)/totMer : 0;
   const corMedia = mediaDia<0?'var(--bad)':'var(--good)';
+  const mostrarTudo = !!UI.invDesempTodos || vistosArr.length<=6;
   const grafVar = vistosArr.length ? `<div class="card section" style="padding:20px">
-      <div class="card-h" style="align-items:flex-start"><div><h2>Desempenho do dia</h2><p>Variação de cada ativo nas últimas 24h</p></div>
+      <div class="card-h" style="align-items:flex-start"><div><h2>Desempenho do dia</h2><p>${mostrarTudo?'Todos os ativos com cotação, do que mais subiu ao que mais caiu':'Os 3 que mais subiram e os 3 que mais caíram'}</p>${vistosArr.length>6?`<button class="btn sm ghost" data-act="inv-desemp-todos" style="margin-top:6px;padding:0">${UI.invDesempTodos?'Ver só os destaques':'Ver todos ('+vistosArr.length+')'}</button>`:''}</div>
         <div style="text-align:right"><div class="lbl" style="font-size:.7rem">Carteira hoje</div><div style="font-size:1.4rem;font-weight:800;color:${corMedia}">${(mediaDia>=0?'+':'')+brN(mediaDia)}%</div></div></div>
-      <div style="display:flex;flex-direction:column;gap:4px">${vistosArr.map(x=>{ const w=Math.max(4,Math.abs(x.v)/maxAbs*100); const sinal=(x.v>=0?'+':'')+brN(x.v)+'%';
+      <div style="display:flex;flex-direction:column;gap:4px">${(mostrarTudo?vistosArr:[...vistosArr.slice(0,3),...vistosArr.slice(-3).filter(x=>!vistosArr.slice(0,3).includes(x))]).map(x=>{ const w=Math.max(4,Math.abs(x.v)/maxAbs*100); const sinal=(x.v>=0?'+':'')+brN(x.v)+'%';
         return `<div style="display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)"><span style="width:44px;height:44px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.72rem;background:color-mix(in srgb,${x.cor} 14%,transparent);color:${x.cor}">${esc(x.ativo.slice(0,4))}</span>
           <span style="flex:1;min-width:0"><span style="display:block;font-weight:700;font-size:.95rem">${esc(x.ativo)}</span><span style="display:block;height:6px;margin-top:6px;border-radius:999px;background:var(--surface-2);overflow:hidden"><i style="display:block;height:100%;width:${w}%;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,${x.cor} 35%,transparent),${x.cor})"></i></span></span>
           <span style="min-width:82px;text-align:center;padding:6px 10px;border-radius:999px;font-weight:700;font-size:.85rem;background:color-mix(in srgb,${x.cor} 14%,transparent);color:${x.cor}">${sinal}</span></div>`; }).join('')}</div></div>` : '';
@@ -3188,6 +3189,7 @@ const ACT = {
       <div class="chips" style="margin-top:10px"><button class="chip" data-pal-preset="roxoclaro">Roxo claro</button><button class="chip" data-pal-preset="roxoescuro">Roxo escuro</button><button class="chip" data-pal-preset="branco">Branco</button><button class="chip" data-pal-preset="preto">Preto</button><button class="chip" data-pal-custom="1">Usar minhas cores</button></div>
       <div class="foot"><button class="btn" data-close>Fechar</button></div>`);
   },
+  'inv-desemp-todos'(){ UI.invDesempTodos=!UI.invDesempTodos; render(); },
   'inv-filtro'(d){ UI.invFiltro=d.f||'todos'; render(); },
   'cotacoes'(){
     form({title:'Cotações', submit:'Salvar', fields:[
