@@ -2074,10 +2074,10 @@ function vAssistente(){
   const bolhaBot = html => `<div style="align-self:flex-start;max-width:95%;background:var(--surface-2);padding:11px 14px;border-radius:16px 16px 16px 4px;font-size:.92rem;line-height:1.5">${html}</div>`;
   const nav = `<div style="display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 8px;box-shadow:var(--shadow)"><button class="btn sm ghost" data-act="asst-mes" data-d="-1" aria-label="Mês anterior">${icL('chevLeft',16)}</button><span style="display:flex;align-items:center;gap:6px;font-weight:600;min-width:150px;justify-content:center">${icL('calendar',16)}${esc(mLabel(mk))}${icL('chevDown',14)}</span><button class="btn sm ghost" data-act="asst-mes" data-d="1" aria-label="Próximo mês">${icL('chevRight',16)}</button>${mk!==thisMonth()?'<button class="btn sm" data-act="asst-mes" data-d="0">Mês atual</button>':''}</div>`;
   let h = `<div class="ast-page">` + `<style>
-  .ast-hero{position:relative;overflow:hidden;border-radius:22px;border-color:transparent;
+  .stat.hero.ast-hero{position:relative;overflow:hidden;border-radius:22px;border-color:transparent;
     background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--bg) 4%,transparent) 0 1px,transparent 1px 28px),radial-gradient(120% 100% at 100% 0%,color-mix(in srgb,var(--accent) 55%,transparent),transparent 60%),radial-gradient(80% 90% at 0% 100%,color-mix(in srgb,var(--gold) 28%,transparent),transparent 60%),linear-gradient(160deg,color-mix(in srgb,var(--ink) 92%,var(--accent)),var(--ink));
     box-shadow:0 24px 48px -24px color-mix(in srgb,var(--accent) 70%,transparent),inset 0 1px 0 color-mix(in srgb,var(--bg) 16%,transparent)}
-  .ast-hero::before{content:"";position:absolute;width:340px;height:340px;right:-110px;top:-150px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 85%,transparent),transparent 65%);filter:blur(6px);opacity:.75;pointer-events:none;animation:astFloat 9s ease-in-out infinite}
+  .stat.hero.ast-hero::before{content:"";position:absolute;width:78%;aspect-ratio:1;right:-18%;top:-55%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 90%,transparent),transparent 65%);filter:blur(8px);opacity:.9;pointer-events:none;animation:astFloat 9s ease-in-out infinite}
   .ast-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,color-mix(in srgb,var(--bg) 14%,transparent) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none;animation:astShine 7s ease-in-out infinite}
   @keyframes astFloat{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-18px,14px) scale(1.06)}}
   @keyframes astShine{0%{transform:translateX(-120%)}55%,100%{transform:translateX(120%)}}
@@ -2098,6 +2098,25 @@ function vAssistente(){
   .ast-sug .chip{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;border-radius:999px;padding:10px 16px;font-size:.93rem;background:var(--surface);border:1px solid var(--line)}
   .ast-iconc{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .ast-chat .bolha-u{font-size:1rem}
+  @media (max-width:640px){
+    .ast-page h1{font-size:1.7rem!important;line-height:1.1}
+    .ast-page .sub{font-size:.85rem}
+    .ast-tabs{gap:6px!important}
+    .ast-tabs .chip{height:36px;padding:0 11px!important;font-size:.82rem!important}
+    .ast-hero{padding:18px!important}
+    .ast-hero div[style*="font-size:2.5rem"]{font-size:1.9rem!important}
+    .ast-hero div[style*="font-size:1.35rem"]{font-size:1.05rem!important}
+    .ast-cards{grid-template-columns:1fr 1fr!important;gap:8px!important}
+    .ast-card{flex-direction:column!important;align-items:flex-start!important;padding:12px!important;gap:8px!important}
+    .ast-card .ast-iconc{width:40px!important;height:40px!important}
+    .ast-card .lbl{font-size:.8rem!important;line-height:1.2}
+    .ast-card .ft{font-size:.75rem!important;line-height:1.2}
+    .ast-val{font-size:1rem!important}
+    .ast-card>span:last-child{display:none}
+    .ast-sug .chip{font-size:.84rem;padding:8px 12px}
+    .ast-page .section{padding:14px}
+    .ast-page .section h2{font-size:1rem}
+  }
   .ast-chat .bolha-b{font-size:1rem}
   </style>` + `<div style="display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);margin:-4px 0 6px">${icL('home',16)}<span>‹ Início</span></div>` + head('Ajuda','Assistente financeiro','Respostas e números calculados só com os dados deste app, no seu dispositivo.', nav); + '</div>';
   const TABS=[['visao','Visão geral','grid'],['gastos','Gastos','pie'],['cartao','Cartão','cartao'],['rendimentos','Rendimentos','rend']];
@@ -2127,7 +2146,7 @@ function vAssistente(){
         <div style="margin-top:20px;height:10px;border-radius:999px;background:color-mix(in srgb,var(--bg) 18%,transparent);overflow:hidden"><i style="display:block;height:100%;width:${pctRenda}%;background:var(--gold);border-radius:999px"></i></div>
         <div style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:.92rem;opacity:.95">${(tt.renda?tt.desp/tt.renda*100:0).toLocaleString('pt-BR',{maximumFractionDigits:1})}% da renda comprometida ${icL('info',15)}</div>
       </div>
-      <div class="grid g2" style="gap:12px;margin-top:12px">
+      <div class="grid g2 ast-cards" style="gap:12px;margin-top:12px">
         ${iconCard('gastos','Gastos do mês',tt.desp,'Quanto gastei este mês?','Despesas totais','#d6f5e5','#1f7a4f')}
         ${iconCard('cartao','Cartão de crédito',cart,'Quanto tenho lançado no cartão este mês?','Lançamentos do mês','var(--accent-soft)','var(--accent)')}
         ${iconCard('cx','Caixinhas em '+ano,rend.cx,'Quanto rendeu em caixinhas este ano?','Reserva e caixinhas','#d6f5e5','#1f7a4f')}
