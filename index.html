@@ -762,6 +762,9 @@ try{ applyPal(localStorage.getItem('fin.pal')||'ameixa'); }catch(e){ applyPal('a
 
 /* ================= constants ================= */
 const I = {
+  cifrao:'<path d="M12 3v18"/><path d="M16.5 7.5c-.6-1.2-2.1-2-4.5-2-2.8 0-4.5 1.3-4.5 3.2 0 4.6 9 2.4 9 7.1 0 2-1.8 3.2-4.5 3.2-2.5 0-4.1-.9-4.7-2.3"/>',
+  coracao:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  controle:'<rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7 12h3M8.5 10.5v3"/><circle cx="15.5" cy="11" r=".8"/><circle cx="17.5" cy="13" r=".8"/>',
   fork:'<path d="M7 3v7a2 2 0 0 0 2 2v9"/><path d="M5 3v5M9 3v5"/><path d="M16 21V3c-2 1.5-3 4-3 7h3"/>',
   carro:'<path d="M4 15l1.6-5.2A2 2 0 0 1 7.5 8.5h9a2 2 0 0 1 1.9 1.3L20 15"/><path d="M3 15h18v3H3z"/><circle cx="7" cy="18" r="1.2"/><circle cx="17" cy="18" r="1.2"/>',
   eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3.2 3.9M6.6 6.7A16 16 0 0 0 2.5 12s3.5 6 9.5 6a9.8 9.8 0 0 0 4.2-.9"/>',
@@ -2065,6 +2068,7 @@ document.addEventListener('input', e=>{ const el=e.target; if(!el.dataset || !el
 document.addEventListener('keydown', e=>{ if(e.target && e.target.id==='asst-q' && e.key==='Enter' && !e.isComposing){ e.preventDefault(); ACT['asst-ask'](); } });
 
 const icL = (k,n=18,cor='currentColor') => svg(k, `width="${n}" height="${n}" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`);
+function catIc(n){ n=String(n||''); if(/comida|aliment|restaur|mercado/i.test(n)) return 'fork'; if(/transp|uber|combust|carro/i.test(n)) return 'carro'; if(/poupan|invest/i.test(n)) return 'cifrao'; if(/cuidado|saúde|saude|higiene/i.test(n)) return 'coracao'; if(/entreten|lazer|jogo|assina/i.test(n)) return 'controle'; if(/fixo|moradia|conta|aluguel/i.test(n)) return 'casa'; return 'pie'; }
 function vAssistente(){
   const hist=UI.assistHist||[];
   const mk=UI.month||thisMonth(), ano=mk.slice(0,4), tab=UI.assistTab||'visao';
@@ -2101,7 +2105,11 @@ function vAssistente(){
   @media (max-width:640px){
     .ast-page h1{font-size:1.7rem!important;line-height:1.1}
     .ast-page .sub{font-size:.85rem}
-    .ast-tabs{gap:6px!important}
+    .ast-tabs{gap:6px!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+    .ast-tabs .chip{white-space:nowrap;flex:none}
+    .ast-hero div[style*="min-width:170px"]{min-width:0!important;width:100%;flex-direction:row!important;gap:22px!important;border-left:0!important;padding-left:0!important;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--bg) 20%,transparent)}
+    .ast-hero div[style*="min-width:170px"]>div{flex:1}
+    .ast-hero div[style*="min-width:220px"]{min-width:0!important}
     .ast-tabs .chip{height:36px;padding:0 11px!important;font-size:.82rem!important}
     .ast-hero{padding:18px!important}
     .ast-hero div[style*="font-size:2.5rem"]{font-size:1.9rem!important}
@@ -2159,7 +2167,7 @@ function vAssistente(){
       </div>
       <div class="card section" style="margin-top:12px">
         <div class="card-h"><div style="display:flex;gap:10px;align-items:center">${icL('pie',20)}<div><h2>Maiores categorias</h2><p>${esc(asstLbl(mk))}</p></div></div><button class="btn sm ghost" data-act="asst-tab" data-t="gastos" style="display:flex;align-items:center;gap:4px">Ver todas ${icL('chevRight',14)}</button></div>
-        ${topCat.length?topCat.map(x=>{ const ic = /comida|aliment/i.test(x.n)?'fork':/transp/i.test(x.n)?'carro':/fixo|moradia|conta/i.test(x.n)?'casa':'pie'; return `<div style="display:flex;align-items:center;gap:12px;padding:9px 0"><span style="display:flex;flex:none">${icL(ic,20,x.c||'var(--accent)')}</span><span style="width:130px;flex:none;font-size:.95rem">${esc(x.n)}</span><span style="flex:1;height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.max(2,Math.min(100,x.pct))}%;background:${x.c||'var(--accent)'};border-radius:999px"></i></span><b style="width:44px;text-align:right;font-size:.95rem">${x.pct.toLocaleString('pt-BR',{maximumFractionDigits:0})}%</b></div>`; }).join(''):'<p class="muted" style="margin:0">Nenhum gasto registrado neste mês.</p>'}
+        ${topCat.length?topCat.map(x=>{ const ic = catIc(x.n); return `<div style="display:flex;align-items:center;gap:12px;padding:9px 0"><span style="display:flex;flex:none">${icL(ic,20,x.c||'var(--accent)')}</span><span style="width:130px;flex:none;font-size:.95rem">${esc(x.n)}</span><span style="flex:1;height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.max(2,Math.min(100,x.pct))}%;background:${x.c||'var(--accent)'};border-radius:999px"></i></span><b style="width:44px;text-align:right;font-size:.95rem">${x.pct.toLocaleString('pt-BR',{maximumFractionDigits:0})}%</b></div>`; }).join(''):'<p class="muted" style="margin:0">Nenhum gasto registrado neste mês.</p>'}
       </div>`;
     window.__assistDica = dica;
   } else if(tab==='gastos'){
@@ -2169,7 +2177,7 @@ function vAssistente(){
       .sort((a,b)=>b.v-a.v).slice(0,8);
     left = `<div class="card stat hero ast-hero"><div class="lbl">Gastos ${esc(asstLbl(mk))}</div><div class="val">${fmt(tt.desp)}</div><div class="ft">Previsto ${fmt(tt.despPrev)}</div></div>
       <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Por categoria</h2><p>Quanto cada categoria pesou nos gastos do mês</p></div></div>
-        ${cats.length?cats.map(x=>{ const ic = /comida|aliment/i.test(x.n)?'fork':/transp/i.test(x.n)?'carro':/fixo|moradia|conta/i.test(x.n)?'casa':'pie'; const pc=tt.desp?Math.min(100,x.real/tt.desp*100):0; return `<div style="display:flex;align-items:center;gap:12px;padding:9px 0"><span style="display:flex;flex:none">${icL(ic,20,x.c||'var(--accent)')}</span><span style="width:132px;flex:none;font-size:.95rem">${esc(x.n)}</span><span style="flex:1;height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.max(2,pc)}%;background:${x.c||'var(--accent)'};border-radius:999px"></i></span><span style="flex:none;text-align:right;font-size:.92rem;white-space:nowrap"><b>${fmt(x.real)}</b> <span class="muted">· ${pct(pc/100)}</span></span></div>`; }).join(''):'<p class="muted" style="margin:0">Nenhum gasto neste mês.</p>'}</div>
+        ${cats.length?cats.map(x=>{ const ic = catIc(x.n); const pc=tt.desp?Math.min(100,x.real/tt.desp*100):0; return `<div style="display:flex;align-items:center;gap:12px;padding:9px 0"><span style="display:flex;flex:none">${icL(ic,20,x.c||'var(--accent)')}</span><span style="width:132px;flex:none;font-size:.95rem">${esc(x.n)}</span><span style="flex:1;height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.max(2,pc)}%;background:${x.c||'var(--accent)'};border-radius:999px"></i></span><span style="flex:none;text-align:right;font-size:.92rem;white-space:nowrap"><b>${fmt(x.real)}</b> <span class="muted">· ${pct(pc/100)}</span></span></div>`; }).join(''):'<p class="muted" style="margin:0">Nenhum gasto neste mês.</p>'}</div>
       <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Maiores lançamentos</h2><p>Avulsos e compras do cartão</p></div></div>${lanc.length?`<div class="rows">${lanc.map(x=>`<div class="row" style="padding:7px 0"><div class="grow"><div class="t">${esc(x.d)}</div><div class="s">${esc(x.data||'')}${x.cartao?' · '+esc(x.cartao):''}</div></div><span class="v">${fmt(x.v)}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Nenhum lançamento.</p>'}</div>`;
   } else if(tab==='cartao'){
     const porCard = cards.map(cn=>({cn, v:faturaOf(mk,cn), n:(((S.cartao[mk]||{}).compras)||[]).filter(c=>c.cartao===cn).length}));
