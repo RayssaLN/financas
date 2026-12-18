@@ -1898,7 +1898,7 @@ function vInvest(){
   h += `<div class="card section"><div class="card-h"><div><h2>Cotações</h2><p>${cotTs?'Atualizado às '+new Date(cotTs).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Ainda não atualizado'}</p></div><span class="actions"><button class="btn sm ghost" data-act="cotacoes">Chaves</button><button class="btn sm pri" data-act="atualizar-cotacoes">Atualizar cotações</button></span></div>
     <div class="grid g3" style="gap:10px">${['USD','BTC','ETH'].map(k=>{ const c=COT[k]; return `<div class="stat"><div class="lbl">${k==='USD'?'Dólar':k==='BTC'?'Bitcoin':'Ethereum'}</div><div class="val sm">${c?fmt(c.preco):'—'}</div><div class="ft ${c&&c.var<0?'neg':c?'pos':''}">${c?((c.var>=0?'+':'')+brN(c.var)+'% em 24h'):'toque em Atualizar'}</div></div>`; }).join('')}</div></div>`;
   if(posAt.length) h += `<div class="card section"><div class="card-h"><div><h2>Posição por ativo</h2><p>Quantidade, preço médio e, quando houver cotação, o valor de mercado</p></div></div><div class="tbl-wrap"><table><thead><tr><th>Ativo</th><th>Onde</th><th class="r">Quantidade</th><th class="r">Preço médio</th><th class="r">Cotação</th><th class="r">Valor de mercado</th><th class="r">Variação</th></tr></thead><tbody>${posAt.map(x=>{ const c=cotDe(x.ativo); const usd=c&&c.moeda==='USD'; const mer = c ? (usd ? (dolar? x.q*c.preco*dolar : null) : x.q*c.preco) : null;
-      return `<tr><td><b>${esc(x.ativo)}</b></td><td class="muted">${esc(x.pote)}</td><td class="r">${fmtQ(x.q)}</td><td class="r">${fmt(x.pm)}</td><td class="r">${c?(usd?'US$ '+brN(c.preco):fmt(c.preco)):'<span class="muted">—</span>'}</td><td class="r">${mer!=null?fmt(mer):'<span class="muted">—</span>'}</td><td class="r ${c&&c.var<0?'neg':c?'pos':''}">${c?((c.var>=0?'+':'')+brN(c.var)+'%'):'<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+      return `<tr><td><b>${esc(x.ativo)}</b></td><td class="muted">${esc(x.pote)}</td><td class="r">${fmtQ(x.q)}</td><td class="r">${fmt(x.pm)}</td><td class="r">${c?(usd?'US$ '+brN(c.preco):fmt(c.preco)):`<span class="muted" title="${esc(COT_ERR[x.ativo]||'sem cotação ainda')}">—</span>`}</td><td class="r">${mer!=null?fmt(mer):'<span class="muted">—</span>'}</td><td class="r ${c&&c.var<0?'neg':c?'pos':''}">${c?((c.var>=0?'+':'')+brN(c.var)+'%'):'<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
   const ms = mesesMov(inv,'aporte',8);
   const ser = inv.map(p=>({name:p.nome,color:p.cor,values:ms.map(m=>sumMonth([p],'aporte',m))}));
   h += `<div class="card section"><div class="card-h"><div><h2>Aportes por mês</h2><p>Dinheiro novo colocado em cada investimento</p></div></div>${barChart({labels:ms.map(mShort),series:ser,stacked:true})}${legend(ser)}</div>`;
@@ -2851,6 +2851,7 @@ function apagarItem(kind,id,dest){
   toast(dest==='saldo'?'Apagado · dinheiro voltou pro saldo':dest==='caixinha'?'Apagado · tirado da caixinha, virou gasto do mês':'Apagado · caixinha e saldo não mudaram');
 }
 /* ===== cotações ao vivo: dólar (AwesomeAPI) e cripto (CoinGecko) sem chave; ações B3 (brapi) e exterior (Finnhub) com chave gratuita em Ajustes ===== */
+let COT_ERR = {};
 let COT = (()=>{ try{ return JSON.parse(localStorage.getItem('fin.cot'))||{}; }catch(e){ return {}; } })();
 const brN = v => (+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const cotDe = a => COT[String(a||'').toUpperCase().trim()];
@@ -2861,18 +2862,34 @@ async function buscarCotacoes(){
   try{ const j = await (await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=brl&include_24hr_change=true')).json();
     if(j.bitcoin) out.BTC={nome:'Bitcoin', preco:j.bitcoin.brl, var:j.bitcoin.brl_24h_change, ts:agora, moeda:'BRL'};
     if(j.ethereum) out.ETH={nome:'Ethereum', preco:j.ethereum.brl, var:j.ethereum.brl_24h_change, ts:agora, moeda:'BRL'}; }catch(e){ erros.push('cripto'); }
-  await Promise.all(uniq.map(async a=>{
-    if(['BTC','ETH','USD'].includes(a)) return;
-    if(ehExterior(a)){
-      if(!k.finnhub){ semChave.push(a); return; }
-      try{ const j = await (await fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(a)+'&token='+encodeURIComponent(k.finnhub))).json(); if(j.c) out[a]={nome:a, preco:+j.c, var:+j.dp, ts:agora, moeda:'USD'}; else erros.push(a); }catch(e){ erros.push(a); }
-    } else {
-      if(!k.brapi){ semChave.push(a); return; }
-      try{ const j = await (await fetch('https://brapi.dev/api/quote/'+encodeURIComponent(a)+'?token='+encodeURIComponent(k.brapi))).json(); const q=(j.results||[])[0]; if(q && q.regularMarketPrice) out[a]={nome:a, preco:+q.regularMarketPrice, var:+q.regularMarketChangePercent, ts:agora, moeda:'BRL'}; else erros.push(a); }catch(e){ erros.push(a); }
-    }
-  }));
+  COT_ERR = {};
+  const pausa = ms => new Promise(r=>setTimeout(r,ms));
+  const bruto = uniq.filter(a=>!['BTC','ETH','USD'].includes(a));
+  const b3 = bruto.filter(a=>!ehExterior(a)), ext = bruto.filter(a=>ehExterior(a));
+  // B3: uma requisição para até 10 ativos por vez, em sequência, para não estourar o limite da brapi
+  if(b3.length && !k.brapi){ b3.forEach(a=>{ semChave.push(a); }); }
+  for(let i=0;i<b3.length && k.brapi;i+=10){
+    const grupo=b3.slice(i,i+10);
+    try{
+      const rr = await fetch('https://brapi.dev/api/quote/'+grupo.map(encodeURIComponent).join(',')+'?token='+encodeURIComponent(k.brapi));
+      const j = await rr.json().catch(()=>({}));
+      if(!rr.ok || j.error){ grupo.forEach(a=>COT_ERR[a]=(j.message||('erro '+rr.status))); }
+      else { const mapa={}; (j.results||[]).forEach(q=>{ if(q&&q.symbol) mapa[String(q.symbol).toUpperCase()]=q; });
+        grupo.forEach(a=>{ const q=mapa[a]; if(q&&q.regularMarketPrice) out[a]={nome:a, preco:+q.regularMarketPrice, var:+q.regularMarketChangePercent||0, ts:agora, moeda:'BRL'}; else COT_ERR[a]='não encontrado na brapi'; }); }
+    }catch(e){ grupo.forEach(a=>COT_ERR[a]='falha de rede'); }
+    await pausa(500);
+  }
+  // exterior: Finnhub, um por vez
+  for(const a of ext){
+    if(!k.finnhub){ semChave.push(a); continue; }
+    try{
+      const j = await (await fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(a)+'&token='+encodeURIComponent(k.finnhub))).json();
+      if(j.c) out[a]={nome:a, preco:+j.c, var:+j.dp||0, ts:agora, moeda:'USD'}; else COT_ERR[a]=(j.error||'sem cotação na Finnhub');
+    }catch(e){ COT_ERR[a]='falha de rede'; }
+    await pausa(150);
+  }
   COT = {...COT, ...out}; try{ localStorage.setItem('fin.cot', JSON.stringify(COT)); }catch(e){}
-  return {erros, semChave:[...new Set(semChave)]};
+  return {erros:[...erros, ...Object.entries(COT_ERR).map(([a,m])=>a+': '+m)], semChave:[...new Set(semChave)]};
 }
 const ACT = {
   'asst'(d){ asstPergunta(d.q||''); },
@@ -3156,7 +3173,7 @@ const ACT = {
   async 'atualizar-cotacoes'(){
     toast('Buscando cotações…');
     const r = await buscarCotacoes(); render();
-    if(r.erros.length) toast('Não consegui: '+r.erros.join(', '));
+    if(r.erros.length) toast('Algumas não vieram: '+r.erros.slice(0,2).join(' · '));
     else if(r.semChave.length) toast('Falta a chave para: '+r.semChave.slice(0,3).join(', ')+' (Ajustes → Cotações)');
     else toast('Cotações atualizadas');
   },
