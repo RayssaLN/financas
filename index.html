@@ -2055,12 +2055,12 @@ function vAssistente(){
       <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Maiores categorias</h2><p>${esc(asstLbl(mk))}</p></div></div>${topCat.length?barras(topCat):'<p class="muted" style="margin:0">Nenhum gasto registrado neste mês.</p>'}</div>`;
   } else if(tab==='gastos'){
     const o=orcOf(mk)||{};
-    const cats = CATS.map(c=>({c:c.c, n:c.n, real:(tt.byCat[c.k]||{}).real||0, prev:(tt.byCat[c.k]||{}).prev||0})).filter(x=>x.real||x.prev);
+    const cats = CATS.map(c=>({c:c.c, n:c.n, real:(tt.byCat[c.k]||{}).real||0, prev:(tt.byCat[c.k]||{}).prev||0})).filter(x=>x.real>0);
     const lanc = [...(o.avulsos||[]).map(a=>({d:a.desc, v:+a.valor||0, data:a.data})), ...((S.cartao[mk]||{}).compras||[]).map(c=>({d:c.desc, v:+c.valor||0, data:c.data, cartao:c.cartao}))]
       .sort((a,b)=>b.v-a.v).slice(0,8);
     left = `<div class="card stat hero"><div class="lbl">Gastos ${esc(asstLbl(mk))}</div><div class="val">${fmt(tt.desp)}</div><div class="ft">Previsto ${fmt(tt.despPrev)}</div></div>
-      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Por categoria</h2><p>Gasto real em relação ao previsto</p></div></div>
-        ${cats.length?cats.map(x=>`<div class="row" style="padding:7px 0;display:block"><div style="display:flex;justify-content:space-between;gap:8px;font-size:.9rem"><span>${esc(x.n)}</span><span><b>${fmt(x.real)}</b>${x.prev?` <span class="muted">de ${fmt(x.prev)}</span>`:''}</span></div><div class="bar" style="margin-top:6px"><i style="width:${x.prev?Math.min(100,x.real/x.prev*100):(x.real?100:0)}%;background:${x.real>x.prev&&x.prev?'var(--bad)':(x.c||'var(--accent)')}"></i></div></div>`).join(''):'<p class="muted" style="margin:0">Nenhum gasto neste mês.</p>'}</div>
+      <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Por categoria</h2><p>Quanto cada categoria pesou nos gastos do mês</p></div></div>
+        ${cats.length?cats.map(x=>`<div class="row" style="padding:7px 0;display:block"><div style="display:flex;justify-content:space-between;gap:8px;font-size:.9rem"><span>${esc(x.n)}</span><span><b>${fmt(x.real)}</b> <span class="muted">· ${tt.desp?pct(x.real/tt.desp):'0%'} do total</span></span></div><div class="bar" style="margin-top:6px"><i style="width:${tt.desp?Math.min(100,x.real/tt.desp*100):0}%;background:${x.c||'var(--accent)'}"></i></div></div>`).join(''):'<p class="muted" style="margin:0">Nenhum gasto neste mês.</p>'}</div>
       <div class="card section" style="margin-top:12px"><div class="card-h"><div><h2>Maiores lançamentos</h2><p>Avulsos e compras do cartão</p></div></div>${lanc.length?`<div class="rows">${lanc.map(x=>`<div class="row" style="padding:7px 0"><div class="grow"><div class="t">${esc(x.d)}</div><div class="s">${esc(x.data||'')}${x.cartao?' · '+esc(x.cartao):''}</div></div><span class="v">${fmt(x.v)}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Nenhum lançamento.</p>'}</div>`;
   } else if(tab==='cartao'){
     const porCard = cards.map(cn=>({cn, v:faturaOf(mk,cn), n:(((S.cartao[mk]||{}).compras)||[]).filter(c=>c.cartao===cn).length}));
