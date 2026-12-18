@@ -1038,13 +1038,13 @@ function mediaGastos(){
 function reservaPot(){ return potesList().find(p=>p.reserva); }
 
 /* ================= charts ================= */
-function barChart({labels, series, h=200, fmtY=fmtK, stacked=false}){
+function barChart({labels, series, h=200, fmtY=fmtK, stacked=false, bwRatio=0.72, bwMax=null}){
   const W=640, H=h, pl=52, pr=8, pt=12, pb=26;
   const n=labels.length; if(!n) return '<p class="muted">Sem dados ainda.</p>';
   const totals = labels.map((_,i)=> stacked ? sum(series,s=>Math.max(0,s.values[i])) : Math.max(...series.map(s=>s.values[i]||0)));
   let max = Math.max(1,...totals); const step = niceStep(max/4); max = Math.ceil(max/step)*step;
   const y = v => pt + (H-pt-pb)*(1 - v/max);
-  const bw = (W-pl-pr)/n; const inner = Math.min(bw*0.72, stacked?34:44);
+  const bw = (W-pl-pr)/n; const inner = Math.min(bw*bwRatio, bwMax||(stacked?34:44));
   let out = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
   for(let v=0; v<=max+0.001; v+=step){ out+=`<line class="gl" x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${pl-8}" y="${y(v)+3.5}" text-anchor="end">${esc(fmtY(v))}</text>`; }
   labels.forEach((lb,i)=>{
@@ -2045,17 +2045,27 @@ function vAssistente(){
   const bolhaUser = q => `<div style="align-self:flex-end;max-width:85%;background:var(--accent);color:var(--accent-ink);padding:9px 14px;border-radius:16px 16px 4px 16px;font-size:.92rem">${esc(q)}</div>`;
   const bolhaBot = html => `<div style="align-self:flex-start;max-width:95%;background:var(--surface-2);padding:11px 14px;border-radius:16px 16px 16px 4px;font-size:.92rem;line-height:1.5">${html}</div>`;
   const nav = `<div style="display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 8px;box-shadow:var(--shadow)"><button class="btn sm ghost" data-act="asst-mes" data-d="-1" aria-label="Mês anterior">${icL('chevLeft',16)}</button><span style="display:flex;align-items:center;gap:6px;font-weight:600;min-width:150px;justify-content:center">${icL('calendar',16)}${esc(mLabel(mk))}${icL('chevDown',14)}</span><button class="btn sm ghost" data-act="asst-mes" data-d="1" aria-label="Próximo mês">${icL('chevRight',16)}</button>${mk!==thisMonth()?'<button class="btn sm" data-act="asst-mes" data-d="0">Mês atual</button>':''}</div>`;
-  let h = `<style>
+  let h = `<div class="ast-page">` + `<style>
   .ast-hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#2b1d40 0%,#160f20 100%);border-radius:22px}
   .ast-hero::before,.ast-hero::after{content:"";position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.12),rgba(255,255,255,0) 70%);pointer-events:none}
   .ast-hero::before{width:280px;height:280px;right:-80px;top:-100px}
   .ast-hero::after{width:220px;height:220px;right:-30px;bottom:-120px}
   .ast-hero>*{position:relative}
   .ast-card{border-radius:20px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(20,10,30,.06)}
-  .ast-val{font-size:1.45rem;font-weight:700;letter-spacing:-.02em}
-  </style>` + `<div style="display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);margin:-4px 0 6px">${icL('home',16)}<span>‹ Início</span></div>` + head('Ajuda','Assistente financeiro','Respostas e números calculados só com os dados deste app, no seu dispositivo.', nav);
+  .ast-val{font-size:1.6rem;font-weight:800;letter-spacing:-.02em}
+  .ast-hero{padding:26px!important}
+  .ast-hero .val{font-size:2.6rem;font-weight:800;letter-spacing:-.03em}
+  .ast-hero .val.sm{font-size:1.35rem;font-weight:700}
+  .ast-hero .bar{height:8px;border-radius:999px}
+  .ast-card .lbl{text-transform:none;letter-spacing:0;font-size:.98rem;font-weight:500}
+  .ast-card .ft{font-size:.9rem}
+  .ast-page h1{font-size:2.5rem;font-weight:800;letter-spacing:-.03em}
+  .ast-tabs .chip{height:44px;font-weight:600;padding:0 18px;font-size:.95rem}
+  .ast-chat .bolha-u{font-size:1rem}
+  .ast-chat .bolha-b{font-size:1rem}
+  </style>` + `<div style="display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--muted);margin:-4px 0 6px">${icL('home',16)}<span>‹ Início</span></div>` + head('Ajuda','Assistente financeiro','Respostas e números calculados só com os dados deste app, no seu dispositivo.', nav); + '</div>';
   const TABS=[['visao','Visão geral','grid'],['gastos','Gastos','pie'],['cartao','Cartão','cartao'],['rendimentos','Rendimentos','rend']];
-  h += `<div class="chips" style="margin-bottom:14px;gap:8px">${TABS.map(([k,n,ic])=>`<button class="chip" data-act="asst-tab" data-t="${k}" aria-pressed="${tab===k}" style="display:inline-flex;align-items:center;gap:8px;padding:9px 16px">${icL(ic,16)}${n}</button>`).join('')}</div>`;
+  h += `<div class="chips ast-tabs" style="margin-bottom:14px;gap:8px">${TABS.map(([k,n,ic])=>`<button class="chip" data-act="asst-tab" data-t="${k}" aria-pressed="${tab===k}" style="display:inline-flex;align-items:center;gap:8px;padding:9px 16px">${icL(ic,16)}${n}</button>`).join('')}</div>`;
   const card = (lbl,val,q,ft) => `<button class="card stat" data-act="asst" data-q="${esc(q)}" style="text-align:left;cursor:pointer;width:100%"><div class="lbl">${esc(lbl)}</div><div class="val sm ${val<0?'neg':''}">${fmt(val)}</div><div class="ft">${esc(ft)}</div></button>`;
   const seis = [-5,-4,-3,-2,-1,0].map(n=>addMonth(mk,n));
   const hist6 = seis.map(m=>{ const t=orcTotals(orcOf(m)); return {m, renda:t.renda, desp:t.desp, cartao:faturaOf(m)}; });
@@ -2090,7 +2100,7 @@ function vAssistente(){
       <div class="card section" style="margin-top:12px">
         <div class="card-h"><div><h2>Renda x gastos</h2><p>${UI.assistEscala==='mes'?'Últimos 6 meses':'No ano até o mês escolhido'}</p></div>
           <div style="display:flex;gap:8px;align-items:center"><div class="chips" style="margin:0"><button class="chip" data-act="asst-escala" data-e="ano" aria-pressed="${UI.assistEscala!=='mes'}">Ano</button><button class="chip" data-act="asst-escala" data-e="mes" aria-pressed="${UI.assistEscala==='mes'}">6 meses</button></div><button class="btn sm ghost" aria-label="Expandir">${icL('expand',16)}</button></div></div>
-        ${barChart({labels:serieDados.map(x=>mShort(x.m)), series:[{name:'Renda',color:'var(--accent)',values:serieDados.map(x=>x.renda)},{name:'Gastos',color:'var(--c2)',values:serieDados.map(x=>x.desp)}], h:200})}${legend([{name:'Renda',color:'var(--accent)'},{name:'Gastos',color:'var(--c2)'}])}
+        ${barChart({labels:serieDados.map(x=>mShort(x.m)), series:[{name:'Renda',color:'var(--accent)',values:serieDados.map(x=>x.renda)},{name:'Gastos',color:'var(--c2)',values:serieDados.map(x=>x.desp)}], h:220, bwRatio:0.8, bwMax:58})}${legend([{name:'Renda',color:'var(--accent)'},{name:'Gastos',color:'var(--c2)'}])}
       </div>
       <div class="card section" style="margin-top:12px">
         <div class="card-h"><div style="display:flex;gap:10px;align-items:center">${icL('pie',20)}<div><h2>Maiores categorias</h2><p>${esc(asstLbl(mk))}</p></div></div><button class="btn sm ghost" data-act="asst-tab" data-t="gastos" style="display:flex;align-items:center;gap:4px">Ver todas ${icL('chevRight',14)}</button></div>
