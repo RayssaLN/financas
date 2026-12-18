@@ -2024,6 +2024,7 @@ function asstPergunta(q){
   const el=document.getElementById('asst-q'); if(el){ el.focus(); const c=document.getElementById('asst-chat'); if(c) c.scrollTop=c.scrollHeight; }
 }
 document.addEventListener('keydown', e=>{ if(e.target && e.target.id==='asst-q' && e.key==='Enter' && !e.isComposing){ e.preventDefault(); ACT['asst-ask'](); } });
+
 function vAssistente(){
   const hist=UI.assistHist||[];
   const mk=UI.month||thisMonth(), ano=mk.slice(0,4), tab=UI.assistTab||'visao';
@@ -3909,17 +3910,24 @@ function classificar(){
   IMP.linhas.filter(l=>l.tipoL==='IOF').forEach(l=>{ const alvo=(l.descOrig.match(/"([^"]+)"/)||[])[1]; const irmao=IMP.linhas.find(x=>x!==l&&alvo&&x.descOrig.includes(alvo));
     if(irmao&&irmao.match&&Math.abs(irmao.match.valor-irmao.valor-l.valor)<0.02){ l.ok=false; l.dup=true; l.motivo='Já somado na compra '+irmao.match.desc; } });
 }
+const impStepper = n => `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px">${['Arquivo','Conferência','Conclusão'].map((t,i)=>`<span class="pill ${i+1===n?'good':''}" style="${i+1===n?'':'opacity:.55'}">${i+1}. ${t}</span>`).join('')}</div>`;
 function importModal(){
   const n=IMP.linhas.length;
   if(!n){ modal(`<h3>Importar extrato ou fatura</h3>
+    ${impStepper(1)}
     <p class="sub" style="margin:-6px 0 14px">Baixe o arquivo no app do banco e escolha aqui. O app lê os lançamentos, sugere a categoria de cada um e mostra tudo para você conferir antes de salvar.</p>
-    <label class="btn pri" style="cursor:pointer">Escolher arquivo<input type="file" id="imp-extrato" accept=".csv,.ofx,.pdf,.txt,text/csv,application/pdf" hidden></label>
+    <label style="display:flex;flex-direction:column;align-items:center;gap:8px;border:1.5px dashed var(--line-2);border-radius:14px;padding:28px 16px;cursor:pointer;text-align:center;background:var(--surface-2)"><b>Toque para escolher o arquivo do banco</b><span class="muted" style="font-size:.85rem">CSV, OFX ou PDF</span><span class="btn pri sm" style="pointer-events:none">Escolher arquivo</span><input type="file" id="imp-extrato" accept=".csv,.ofx,.pdf,.txt,text/csv,application/pdf" hidden></label>
     <div class="note" style="margin-top:14px;line-height:1.6"><b>Formatos aceitos</b><br>
       • <b>CSV</b> ou <b>OFX</b> do extrato da conta (Nubank, Mercado Pago, Inter, Itaú e outros)<br>
       • <b>CSV</b> ou <b>PDF</b> da fatura do cartão Nubank<br>
       No Nubank: <i>Extrato › ícone de compartilhar › Exportar extrato</i> (conta) ou <i>Cartão › Faturas › Enviar por e-mail</i> (fatura).</div>
     <div class="foot"><button class="btn" data-close>Fechar</button></div>`); return; }
   const sel=IMP.linhas.filter(l=>l.ok), tot=sum(sel,l=>l.valor);
+  const filtro=IMP.filtro||'todos';
+  const visiveis=IMP.linhas.filter(l=> filtro==='sel' ? l.ok : filtro==='dup' ? l.dup : true);
+  const saidas=IMP.linhas.filter(l=>l.saida), entradas=IMP.linhas.filter(l=>!l.saida);
+  const resumo=(lbl,v,ft)=>`<div class="card stat"><div class="lbl">${lbl}</div><div class="val sm">${v}</div><div class="ft">${ft}</div></div>`;
+  const filtros=[['todos','Todos',n],['sel','Selecionados',sel.length],['dup','Já lançados',IMP.linhas.filter(l=>l.dup).length]];
   const ops=opcoesCat();
   const rendaOps=fontesRenda();
   const cards=S.config.cartoes||['Nubank'];
@@ -3936,9 +3944,11 @@ function importModal(){
       <div class="imp-main"><input class="imp-desc" data-imp-desc="${l.i}" value="${esc(l.desc)}" aria-label="Descrição"><div class="s"><span class="pill ${l.tipoL==='Entrada'||l.tipoL==='Estorno'?'good':''}">${esc(l.tipoL||'')}</span>${l.motivo?` <span class="${l.dup?'neg':'muted'}">${esc(l.motivo)}</span>`:''}</div></div>
       <div class="imp-cat-w">${catSel}</div>
       <div class="v ${l.saida?'':'pos'}">${l.saida?'':'+'}${fmt(l.valor)}</div></div>`; };
-  modal(`<h3>Revisar importação <span class="muted" style="font-size:.85rem;font-weight:500">· ${esc(IMP.arquivo)}</span></h3>${head}
+  modal(`<h3>Revisar importação <span class="muted" style="font-size:.85rem;font-weight:500">· ${esc(IMP.arquivo)}</span></h3>${impStepper(2)}${head}
+    <div class="grid g4" style="gap:10px;margin:0 0 12px">${resumo('No arquivo',fmt(sum(saidas,l=>l.valor)),n+' lançamentos')}${resumo('Selecionados',fmt(sum(sel.filter(l=>l.saida),l=>l.valor)),sel.length+' para importar')}${resumo('Já lançados',String(IMP.linhas.filter(l=>l.dup).length),'não serão duplicados')}${resumo('Entradas',fmt(sum(entradas,l=>l.valor)),entradas.length+' entradas')}</div>
+    <div class="chips" style="margin:0 0 10px">${filtros.map(([k,t,c])=>`<button class="chip" data-act="imp-filtro" data-f="${k}" aria-pressed="${filtro===k}">${t} · ${c}</button>`).join('')}</div>
     <p class="sub" style="margin:0 0 10px;font-size:.84rem">${n} lançamentos encontrados. Os marcados vão ser importados. ${IMP.tipo==='conta'?'Pix, débito e saques entram na lista de compras do mês e já somam na categoria escolhida.':'As compras entram na fatura escolhida do cartão (Compras do mês). A categoria fica guardada em cada compra.'} O app aprende as categorias que você escolher.</p>
-    <div class="imp-list">${IMP.linhas.map(row).join('')}</div>
+    <div class="imp-list">${visiveis.length?visiveis.map(row).join(''):'<p class="muted" style="padding:16px;margin:0">Nenhum lançamento nesse filtro.</p>'}</div>
     <div class="foot" style="justify-content:space-between;align-items:center"><span class="muted" style="font-size:.86rem">${sel.length} selecionados · ${fmt(sum(sel.filter(l=>l.saida),l=>l.valor))}${sel.some(l=>!l.saida)?' · entradas '+fmt(sum(sel.filter(l=>!l.saida),l=>l.valor)):''}</span>
       <span class="actions"><button class="btn ghost" data-act="imp-cancelar">Cancelar</button><button class="btn pri" data-act="imp-salvar" ${sel.length?'':'disabled'}>Importar ${sel.length}</button></span></div>`, 'xl');
 }
@@ -3983,6 +3993,7 @@ function salvarImportacao(){
 }
 Object.assign(ACT,{
   'importar-extrato'(){ document.getElementById('more').classList.remove('open'); IMP.linhas=[]; importModal(); },
+  'imp-filtro'(d){ IMP.filtro=d.f; importModal(); },
   'imp-cancelar'(){ IMP.linhas=[]; closeModal(); },
   'imp-salvar'(){ salvarImportacao(); },
 });
