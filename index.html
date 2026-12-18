@@ -1806,13 +1806,31 @@ function potCard(p){
     ${meta?`<div class="bar"><i style="width:${Math.min(100,s/meta*100)}%;background:${esc(p.cor||'var(--accent)')}"></i></div><div class="meta"><span>${pct(s/meta)} da meta</span><span>${fmt(meta)}</span></div>`:`<div class="meta"><span>${(p.movimentos||[]).length} movimentações</span>${potRend(p)?`<span class="pos">+${fmt(potRend(p))} rend.</span>`:''}</div>`}
   </button>`;
 }
+function potIc(n){ n=String(n||''); if(/carro|uber|veic|moto/i.test(n)) return 'carro'; if(/casa|reforma|moradia|apart|amor/i.test(n)) return 'casa'; if(/lazer|viagem|f[ée]rias|rol[eê]|meli|assin/i.test(n)) return 'controle'; if(/faculd|formatura|curso|estud/i.test(n)) return 'pie'; return 'cx'; }
+function potCardV(p){
+  const s=potSaldo(p), meta=+p.meta||0, cor=esc(p.cor||'var(--accent)'), ic=potIc(p.nome), pc=meta?Math.min(100,s/meta*100):0;
+  return `<button class="pot" data-pote="${p.id}" style="text-align:left;padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <span class="name" style="display:flex;align-items:center;gap:8px;min-width:0"><i class="dot" style="background:${cor};flex:none"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(p.nome)}</span></span>
+      <span style="width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,${cor} 14%,transparent)">${icL(ic,20,cor)}</span>
+    </div>
+    <div class="val">${fmt(s)}</div>
+    ${p.reserva?'<span class="pill good" style="align-self:flex-start">Reserva</span>':''}
+    ${meta?`<div style="height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden"><i style="display:block;height:100%;width:${Math.max(2,pc)}%;background:${cor};border-radius:999px"></i></div><div class="meta"><span>${pct(s/meta)} da meta</span><span>${fmt(meta)}</span></div>`:`<div class="meta"><span>${(p.movimentos||[]).length} movimentações</span>${potRend(p)?`<span class="pos">+${fmt(potRend(p))} rend.</span>`:''}</div>`}
+  </button>`;
+}
 function vCaixinhas(){
   const cx = potesList('caixinha');
   let h = head('Guardar','Caixinhas','Cada objetivo com seu próprio dinheiro guardado', `<button class="btn pri" data-act="novo-pote" data-tipo="caixinha">${svg('plus')}Nova caixinha</button>`);
   const total=sum(cx,potSaldo), rend=sum(cx,potRend);
   const ms = mesesMov(cx,'aporte',8);
-  h += `<div class="grid g3"><div class="card stat hero"><div class="lbl">Total nas caixinhas</div><div class="val">${fmt(total)}</div><div class="ft">${cx.length} caixinhas</div></div><div class="card stat"><div class="lbl">Rendeu até agora</div><div class="val sm pos">${fmt(rend)}</div><div class="ft">Soma dos rendimentos lançados</div></div><div class="card stat"><div class="lbl">Guardado em ${mShort(thisMonth())}</div><div class="val sm">${fmt(sumMonth(cx,'aporte',thisMonth()))}</div><div class="ft">Aportes do mês atual</div></div></div>`;
-  h += `<div class="pots section">${[...cx].sort((a,b)=>potSaldo(a)-potSaldo(b)).map(potCard).join('')}<button class="pot new" data-act="novo-pote" data-tipo="caixinha">+ Nova caixinha</button></div>`;
+  const ico=(k,c)=>`<span style="width:52px;height:52px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,${c} 14%,transparent);color:${c}">${icL(k,24,c)}</span>`;
+  h += `<div class="grid g3" style="gap:12px">
+    <div class="card stat hero" style="display:flex;align-items:center;gap:16px;padding:20px"><span style="width:52px;height:52px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 14%,transparent)">${icL('cx',24)}</span><div><div class="lbl">Total nas caixinhas</div><div class="val">${fmt(total)}</div><div class="ft">${cx.length} caixinhas</div></div></div>
+    <div class="card stat" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px"><div><div class="lbl">Rendeu até agora</div><div class="val sm pos">${fmt(rend)}</div><div class="ft">Soma dos rendimentos lançados</div></div>${ico('rend','var(--good)')}</div>
+    <div class="card stat" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px"><div><div class="lbl">Guardado em ${mShort(thisMonth())}</div><div class="val sm">${fmt(sumMonth(cx,'aporte',thisMonth()))}</div><div class="ft">Aportes do mês atual</div></div>${ico('calendar','var(--accent)')}</div>
+  </div>`;
+  h += `<div class="pots section">${[...cx].sort((a,b)=>potSaldo(a)-potSaldo(b)).map(potCardV).join('')}<button class="pot new" data-act="novo-pote" data-tipo="caixinha">+ Nova caixinha</button></div>`;
   const ser = [{name:'Guardado',color:'var(--accent)',values:ms.map(m=>sumMonth(cx,'aporte',m))}];
   h += `<div class="card section"><div class="card-h"><div><h2>Quanto você guardou por mês</h2><p>Total de aportes em todas as caixinhas</p></div></div>${barChart({labels:ms.map(mShort),series:ser,h:200})}</div>`;
   h += `<p class="note">Ao criar uma caixinha, informe o saldo que ela já tem hoje. Depois, abra a caixinha e use "Atualizar saldo" sempre que quiser conferir com o banco: a diferença entra como rendimento.</p>`;
