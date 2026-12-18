@@ -713,7 +713,7 @@ tfoot td{font-weight:700;border-top:1px solid var(--line-2);border-bottom:0}
 <div id="modal-root"></div>
 <div class="chart-tip" id="tip"></div>
 
-<style id="pal-css"></style>
+<style id="pal-css"></style><style id="pal-custom-css"></style>
 <script>
 /* ================= paletas ================= */
 const PALETTES = {
@@ -727,6 +727,14 @@ const PALETTES = {
                      d:{accent:'#e98a5f',ai:'#1f120b',soft:'rgba(233,138,95,.15)',gold:'#7cb8d6',gsoft:'rgba(124,184,214,.15)',ink:'#f6efe9',ink2:'#cbbdb3',muted:'#94877e',bg:'#17110d',surf:'#211914',s2:'#2c221b',good:'#62cf9c'}},
   grafite: {n:'Grafite', l:{accent:'#2e2e38',ai:'#ffffff',soft:'#e9e9ee',gold:'#e05a3a',gsoft:'#fbe6e0',ink:'#18181c',ink2:'#4f4f58',muted:'#8a8a93',bg:'#f4f4f5',s2:'#e9e9ec',good:'#2f8a63'},
                      d:{accent:'#e8e8ee',ai:'#15151a',soft:'rgba(232,232,238,.10)',gold:'#f07a5c',gsoft:'rgba(240,122,92,.15)',ink:'#f2f2f5',ink2:'#bdbdc6',muted:'#85858e',bg:'#111114',surf:'#1a1a1f',s2:'#232329',good:'#62cf9c'}},
+  roxoclaro:{n:'Roxo claro', l:{accent:'#8b4fd9',ai:'#ffffff',soft:'rgba(139,79,217,.14)',gold:'#c98a14',gsoft:'#faefd6',ink:'#2a1d3a',ink2:'#5e5070',muted:'#8c82a0',bg:'#f6f2fc',s2:'#ece5f7',good:'#2f8a63'},
+                     d:{accent:'#b58cff',ai:'#1a1026',soft:'rgba(181,140,255,.15)',gold:'#e6b455',gsoft:'rgba(230,180,85,.14)',ink:'#f3ecfb',ink2:'#c9bcdc',muted:'#8f83a6',bg:'#150d1f',surf:'#1f1430',s2:'#281a3d',good:'#62cf9c'}},
+  roxoescuro:{n:'Roxo escuro', l:{accent:'#b58cff',ai:'#1a1026',soft:'rgba(181,140,255,.15)',gold:'#e6b455',gsoft:'rgba(230,180,85,.14)',ink:'#f3ecfb',ink2:'#c9bcdc',muted:'#8f83a6',bg:'#1a1026',s2:'#2c1f3f',good:'#62cf9c',surf:'#241733'},
+                     d:{accent:'#b58cff',ai:'#1a1026',soft:'rgba(181,140,255,.15)',gold:'#e6b455',gsoft:'rgba(230,180,85,.14)',ink:'#f3ecfb',ink2:'#c9bcdc',muted:'#8f83a6',bg:'#1a1026',surf:'#241733',s2:'#2c1f3f',good:'#62cf9c'}},
+  branco:   {n:'Branco', l:{accent:'#1c1c22',ai:'#ffffff',soft:'#ececf1',gold:'#c98a14',gsoft:'#faefd6',ink:'#111114',ink2:'#4b4b55',muted:'#8a8a94',bg:'#ffffff',s2:'#f3f3f6',good:'#2f8a63',surf:'#ffffff'},
+                     d:{accent:'#1c1c22',ai:'#ffffff',soft:'#ececf1',gold:'#c98a14',gsoft:'#faefd6',ink:'#111114',ink2:'#4b4b55',muted:'#8a8a94',bg:'#ffffff',surf:'#ffffff',s2:'#f3f3f6',good:'#2f8a63'}},
+  preto:    {n:'Preto', l:{accent:'#f2f2f6',ai:'#000000',soft:'rgba(242,242,246,.12)',gold:'#e6b455',gsoft:'rgba(230,180,85,.14)',ink:'#f5f5f7',ink2:'#c4c4cc',muted:'#8a8a93',bg:'#000000',s2:'#1b1b1f',good:'#62cf9c',surf:'#121214'},
+                     d:{accent:'#f2f2f6',ai:'#000000',soft:'rgba(242,242,246,.12)',gold:'#e6b455',gsoft:'rgba(230,180,85,.14)',ink:'#f5f5f7',ink2:'#c4c4cc',muted:'#8a8a93',bg:'#000000',surf:'#121214',s2:'#1b1b1f',good:'#62cf9c'}},
   verde:   {n:'Verde original', l:{accent:'#1f7a4f',ai:'#ffffff',soft:'#e2f1e8',gold:'#c98a14',gsoft:'#faefd6',ink:'#14261e',ink2:'#4b5a52',muted:'#86918a',bg:'#f4f3ec',s2:'#eeede4',good:'#1f7a4f'},
                      d:{accent:'#4bbf8d',ai:'#0b1a12',soft:'rgba(75,191,141,.14)',gold:'#e6b455',gsoft:'rgba(230,180,85,.14)',ink:'#eef2ec',ink2:'#b6c2ba',muted:'#7f8c84',bg:'#0e1612',surf:'#15211b',s2:'#1c2b23',good:'#5fcf9b'}},
 };
@@ -735,7 +743,21 @@ document.getElementById('pal-css').textContent = Object.entries(PALETTES).map(([
   `:root[data-pal="${k}"]{${palVars(p.l)}}
    @media (prefers-color-scheme: dark){:root[data-pal="${k}"]:not([data-theme="light"]){${palVars(p.d)}}}
    :root[data-theme="dark"][data-pal="${k}"]{${palVars(p.d)}}`).join('\n');
-function applyPal(k){ if(!PALETTES[k]) k='ameixa'; document.documentElement.setAttribute('data-pal',k); try{localStorage.setItem('fin.pal',k)}catch(e){} }
+const hx2rgb = h => { h=String(h).replace('#',''); return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)); };
+const rgb2hx = a => '#'+a.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+const mixHx = (a,b,t) => { const A=hx2rgb(a), B=hx2rgb(b); return rgb2hx(A.map((v,i)=>v+(B[i]-v)*t)); };
+const lumHx = h => { const [r,g,b]=hx2rgb(h).map(v=>v/255); return .2126*r+.7152*g+.0722*b; };
+const rgbaHx = (h,al) => { const [r,g,b]=hx2rgb(h); return `rgba(${r},${g},${b},${al})`; };
+function paletaPersonalizada(c){
+  const dark = lumHx(c.bg) < .45;
+  const ai = lumHx(c.accent) > .6 ? '#1a1020' : '#ffffff';
+  const gold = dark ? '#e6b455' : '#c98a14';
+  const v = {accent:c.accent, ai, soft:rgbaHx(c.accent,.14), gold, gsoft:rgbaHx(gold,.14), ink:c.ink, ink2:mixHx(c.ink,c.bg,.3), muted:mixHx(c.ink,c.bg,.5), bg:c.bg, s2:mixHx(c.surf,c.ink,.05), good: dark?'#62cf9c':'#2f8a63', surf:c.surf};
+  return {n:'Personalizado', l:v, d:v};
+}
+function applyPal(k){
+  if(k==='custom'){ const c=S.config.custom; if(c){ PALETTES.custom=paletaPersonalizada(c); document.getElementById('pal-custom-css').textContent=`:root[data-pal="custom"]{${palVars(PALETTES.custom.l)}}`; } else k='ameixa'; }
+  if(!PALETTES[k]) k='ameixa'; document.documentElement.setAttribute('data-pal',k); try{localStorage.setItem('fin.pal',k)}catch(e){} }
 try{ applyPal(localStorage.getItem('fin.pal')||'ameixa'); }catch(e){ applyPal('ameixa'); }
 
 /* ================= constants ================= */
@@ -2034,6 +2056,9 @@ function asstPergunta(q){
   render();
   const el=document.getElementById('asst-q'); if(el){ el.focus(); const c=document.getElementById('asst-chat'); if(c) c.scrollTop=c.scrollHeight; }
 }
+document.addEventListener('input', e=>{ const el=e.target; if(!el.dataset || !el.dataset.corKey) return;
+  const c={accent:'#8b4fd9',bg:'#f6f2fc',surf:'#ffffff',ink:'#2a1d3a',...(S.config.custom||{})}; c[el.dataset.corKey]=el.value;
+  S.config={...S.config,custom:c,paleta:'custom'}; applyPal('custom'); save('config','geral',S.config); });
 document.addEventListener('keydown', e=>{ if(e.target && e.target.id==='asst-q' && e.key==='Enter' && !e.isComposing){ e.preventDefault(); ACT['asst-ask'](); } });
 
 const icL = (k,n=18,cor='currentColor') => svg(k, `width="${n}" height="${n}" fill="none" stroke="${cor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`);
@@ -3018,6 +3043,11 @@ const ACT = {
     const cur=document.documentElement.getAttribute('data-pal');
     modal(`<h3>Cores do app</h3><p class="sub" style="margin:-6px 0 14px">Escolha a combinação que mais combina com você. Dá para trocar quando quiser.</p>
       <div class="stack" style="gap:8px">${Object.entries(PALETTES).map(([k,p])=>`<button class="qa" data-pal-pick="${k}" aria-pressed="${k===cur}" style="${k===cur?'border-color:var(--ink);border-width:2px':''}"><span style="display:flex;gap:4px;flex:none"><i class="dot" style="width:22px;height:22px;background:${p.l.accent}"></i><i class="dot" style="width:22px;height:22px;background:${p.l.gold}"></i><i class="dot" style="width:22px;height:22px;background:${p.l.bg};border:1px solid var(--line-2)"></i></span><span style="flex:1">${p.n}</span>${k===cur?'<span class="pill">Em uso</span>':''}</button>`).join('')}</div>
+      <div class="sec-label" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:16px 0 8px">Personalizar</div>
+      <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px">
+        ${[['accent','Cor principal'],['bg','Fundo do app'],['surf','Cartões'],['ink','Texto']].map(([k,t])=>`<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.88rem">${t}<input type="color" data-cor-key="${k}" value="${(S.config.custom||{})[k]||PALETTES[(S.config.paleta&&PALETTES[S.config.paleta]?S.config.paleta:'ameixa')].l[k==='bg'?'bg':k==='surf'?'s2':k==='ink'?'ink':'accent']}" style="width:44px;height:34px;border:0;background:none;padding:0"></label>`).join('')}
+      </div>
+      <div class="chips" style="margin-top:10px"><button class="chip" data-pal-preset="roxoclaro">Roxo claro</button><button class="chip" data-pal-preset="roxoescuro">Roxo escuro</button><button class="chip" data-pal-preset="branco">Branco</button><button class="chip" data-pal-preset="preto">Preto</button><button class="chip" data-pal-custom="1">Usar minhas cores</button></div>
       <div class="foot"><button class="btn" data-close>Fechar</button></div>`);
   },
   'assin-mes'(d){
@@ -4277,6 +4307,8 @@ document.addEventListener('click', e=>{
     const inModal = act.closest('.sheet'); if(inModal && !['apagar-mes-ok','menu-salvar','renda-add','renda-padrao','renda-salvar','salvar-inicio'].includes(act.dataset.act)) closeModal();
     ACT[act.dataset.act] && ACT[act.dataset.act]({...act.dataset}); return;
   }
+  const pre = t.closest('[data-pal-preset]'); if(pre){ const k=pre.dataset.palPreset; applyPal(k); save('config','geral',{...S.config,paleta:k}); ACT.cores(); toast('Cores: '+PALETTES[k].n); return; }
+  const pcus = t.closest('[data-pal-custom]'); if(pcus){ const c=S.config.custom||{accent:'#8b4fd9',bg:'#f6f2fc',surf:'#ffffff',ink:'#2a1d3a'}; S.config={...S.config,custom:c,paleta:'custom'}; applyPal('custom'); save('config','geral',S.config); ACT.cores(); toast('Cores personalizadas aplicadas'); return; }
   const pp = t.closest('[data-pal-pick]'); if(pp){ const k=pp.dataset.palPick; applyPal(k); save('config','geral',{...S.config,paleta:k}); ACT.cores(); toast('Cores: '+PALETTES[k].n); return; }
   const pt = t.closest('[data-pote]'); if(pt && !pt.hasAttribute('data-del-mov')){ openPote(pt.dataset.pote); return; }
   const fo = t.closest('[data-fora]'); if(fo){ const m=UI.fatMes||thisMonth(); const f=JSON.parse(JSON.stringify(S.cinfo.fora||{})); const l=f[m]||[]; const id=fo.dataset.fora; f[m]= l.includes(id)? l.filter(x=>x!==id) : [...l,id]; save('cartaoinfo','geral',{...S.cinfo,fora:f}); return; }
